@@ -1,0 +1,117 @@
+{
+  "cases": [
+    {
+      "name": "worked_example_1000l_overflow",
+      "input": {
+        "roof_m2": 100.0,
+        "factor": 0.8,
+        "demand_l_day": 0.0,
+        "capacity_l": 1000.0,
+        "opening_l": 0.0,
+        "rainfall": [{ "date": "2024-06-15", "rainfall_mm": 20.0 }]
+      },
+      "expected_totals": {
+        "captured_l": 1600.0,
+        "used_l": 0.0,
+        "overflow_l": 600.0,
+        "shortfall_l": 0.0,
+        "fully_covered_days": 1,
+        "empty_days": 0,
+        "end_storage_l": 1000.0,
+        "demand_total_l": 0.0
+      }
+    },
+    {
+      "name": "worked_example_2000l_retained",
+      "input": {
+        "roof_m2": 100.0,
+        "factor": 0.8,
+        "demand_l_day": 0.0,
+        "capacity_l": 2000.0,
+        "opening_l": 0.0,
+        "rainfall": [{ "date": "2024-06-15", "rainfall_mm": 20.0 }]
+      },
+      "expected_totals": {
+        "captured_l": 1600.0,
+        "used_l": 0.0,
+        "overflow_l": 0.0,
+        "shortfall_l": 0.0,
+        "fully_covered_days": 1,
+        "empty_days": 0,
+        "end_storage_l": 1600.0,
+        "demand_total_l": 0.0
+      }
+    },
+    {
+      "name": "no_rainfall_dry_spell",
+      "input": {
+        "roof_m2": 100.0,
+        "factor": 0.8,
+        "demand_l_day": 500.0,
+        "capacity_l": 1000.0,
+        "opening_l": 0.0,
+        "rainfall": [
+          { "date": "2024-01-01", "rainfall_mm": 0.0 },
+          { "date": "2024-01-02", "rainfall_mm": 0.0 },
+          { "date": "2024-01-03", "rainfall_mm": 0.0 }
+        ]
+      },
+      "expected_totals": {
+        "captured_l": 0.0,
+        "used_l": 0.0,
+        "overflow_l": 0.0,
+        "shortfall_l": 1500.0,
+        "fully_covered_days": 0,
+        "empty_days": 3,
+        "end_storage_l": 0.0,
+        "demand_total_l": 1500.0
+      }
+    },
+    {
+      "name": "opening_tank_full",
+      "input": {
+        "roof_m2": 100.0,
+        "factor": 0.8,
+        "demand_l_day": 500.0,
+        "capacity_l": 1000.0,
+        "opening_l": 1000.0,
+        "rainfall": [{ "date": "2024-07-10", "rainfall_mm": 20.0 }]
+      },
+      "expected_totals": {
+        "captured_l": 1600.0,
+        "used_l": 500.0,
+        "overflow_l": 1600.0,
+        "shortfall_l": 0.0,
+        "fully_covered_days": 1,
+        "empty_days": 0,
+        "end_storage_l": 500.0,
+        "demand_total_l": 500.0
+      }
+    },
+    {
+      "name": "leap_day_and_partial_emptying",
+      "input": {
+        "roof_m2": 100.0,
+        "factor": 0.8,
+        "demand_l_day": 500.0,
+        "capacity_l": 1000.0,
+        "opening_l": 0.0,
+        "rainfall": [
+          { "date": "2024-02-28", "rainfall_mm": 10.0 },
+          { "date": "2024-02-29", "rainfall_mm": 0.0 },
+          { "date": "2024-03-01", "rainfall_mm": 0.0 }
+        ]
+      },
+      "expected_totals": {
+        "captured_l": 800.0,
+        "used_l": 800.0,
+        "overflow_l": 0.0,
+        "shortfall_l": 700.0,
+        "fully_covered_days": 1,
+        "empty_days": 2,
+        "end_storage_l": 0.0,
+        "demand_total_l": 1500.0
+      }
+    }
+  ]
+}
