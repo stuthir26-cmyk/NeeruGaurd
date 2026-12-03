@@ -25,3 +25,7 @@ frontend/dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# Private uploaded photos (pilot)
+private_photos/
+backend/private_photos/
