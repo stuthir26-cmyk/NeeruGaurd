@@ -412,12 +412,94 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .incomplete-panel small { font-size: 14px; }
 
 .table-scroll { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
 th { padding: 10px 12px; border-bottom: 2px solid var(--ink); color: var(--ink); font-weight: 600; text-align: left; }
 td { padding: 12px; border-bottom: 1px solid var(--rule); }
 th:not(:first-child), td:not(:first-child) { text-align: right; }
 tbody tr:hover { background: var(--slate); }
 .empty-table { padding: 28px; border: 1.5px dashed var(--rule); border-radius: var(--r-sm); color: var(--ink-2); text-align: center; }
+
+
+/* Plan: rainfall data + tank studio */
+.source-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.source-panel__pick { display: grid; gap: 4px; }
+.source-panel__pick .jelly-radio { margin-top: 16px; }
+.source-panel__coverage { display: grid; gap: 10px; padding: 18px 20px; border-radius: var(--r-md); background: var(--amber); color: var(--amber-ink); }
+.source-panel__coverage--empty { background: var(--slate); color: var(--ink-2); }
+.source-panel__days { font-size: 15px; }
+.source-panel__days strong { color: var(--ink); font-size: 32px; font-weight: 700; font-variation-settings: "wdth" 78; font-variant-numeric: tabular-nums; }
+.source-panel__coverage .coverage-track { margin-top: 0; }
+.source-panel__warning { font-size: 15px; }
+.source-panel__coverage .field-help { color: var(--amber-ink); opacity: 0.85; }
+
+.panel.tank-studio {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 0; padding: 0; overflow: hidden;
+  border-color: var(--navy); background: var(--navy); color: #fff;
+}
+.tank-studio__control { display: grid; align-content: start; gap: 8px; padding: 28px; }
+.tank-studio__control .muted { color: #c9dfe5; max-width: 46ch; }
+.tank-studio__value { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 18px; }
+.tank-studio__value output {
+  font-size: 56px; font-weight: 700; font-variation-settings: "wdth" 76; font-variant-numeric: tabular-nums; line-height: 1;
+}
+.chip--current { background: var(--aqua); color: var(--navy); }
+.tank-studio .chip--modelled { color: var(--aqua); }
+.tank-studio .text-button { color: var(--aqua); text-decoration-color: rgba(142, 224, 214, 0.45); }
+
+.tank-slider { position: relative; margin-top: 14px; padding-bottom: 26px; }
+.tank-slider input[type="range"] {
+  width: 100%; height: 44px; min-height: 0; margin: 0; padding: 0; border: 0; background: transparent;
+  -webkit-appearance: none; appearance: none; cursor: pointer;
+}
+.tank-slider input[type="range"]::-webkit-slider-runnable-track {
+  height: 10px; border-radius: 5px;
+  background: linear-gradient(to right, var(--aqua) var(--pos), #2a5670 var(--pos));
+}
+.tank-slider input[type="range"]::-moz-range-track { height: 10px; border-radius: 5px; background: #2a5670; }
+.tank-slider input[type="range"]::-moz-range-progress { height: 10px; border-radius: 5px; background: var(--aqua); }
+.tank-slider input[type="range"]::-webkit-slider-thumb {
+  width: 28px; height: 28px; margin-top: -9px; border: 4px solid var(--navy); border-radius: 50%;
+  background: #fff; box-shadow: 0 0 0 2px var(--aqua); -webkit-appearance: none; appearance: none;
+}
+.tank-slider input[type="range"]::-moz-range-thumb {
+  width: 22px; height: 22px; border: 4px solid var(--navy); border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--aqua);
+}
+.tank-slider input[type="range"]:focus-visible { outline: none; }
+.tank-slider input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--aqua), 0 0 0 6px rgba(142, 224, 214, 0.35); }
+.tank-slider__marker {
+  position: absolute; top: 8px; width: 3px; height: 28px; margin-left: -1.5px; border-radius: 2px;
+  background: var(--overflow); pointer-events: none;
+}
+.tank-slider__scale { position: absolute; right: 0; bottom: 0; left: 0; display: flex; justify-content: space-between; color: #9dbcc7; font-size: 13px; }
+
+.tank-studio__results { display: grid; align-content: start; gap: 16px; padding: 28px; background: var(--paper); color: var(--ink); }
+.tank-studio__capture { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--rule); color: var(--ink-2); font-size: 15px; }
+.tank-studio__capture strong { color: var(--teal); font-size: 28px; font-weight: 700; font-variation-settings: "wdth" 80; font-variant-numeric: tabular-nums; }
+.outcomes { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 0; overflow: hidden; border: 1px solid var(--rule); border-radius: var(--r-md); background: var(--rule); }
+.outcome { display: grid; gap: 4px; padding: 16px 18px; background: var(--paper); }
+.outcome dt { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 14px; }
+.outcome dt::before { width: 10px; height: 10px; flex: none; border-radius: 3px; content: ""; }
+.outcome--used dt::before { background: var(--aqua); }
+.outcome--overflow dt::before { border: 1px solid var(--overflow); background: repeating-linear-gradient(135deg, var(--overflow) 0 2px, transparent 2px 4px); }
+.outcome--covered dt::before { background: var(--teal); }
+.outcome--short dt::before { border: 1.5px dashed var(--ink-3); }
+.outcome dd { margin: 0; font-size: 30px; font-weight: 700; font-variation-settings: "wdth" 78; font-variant-numeric: tabular-nums; line-height: 1.1; }
+
+tfoot th, tfoot td { padding: 12px; border-top: 2px solid var(--ink); font-weight: 700; }
+tfoot th { text-align: left; }
+tfoot th, tfoot td { border-bottom: 0; }
+
+@media (max-width: 1100px) {
+  .tank-studio { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .source-panel { grid-template-columns: 1fr; gap: 18px; }
+  .panel.tank-studio { padding: 0; }
+  .tank-studio__control, .tank-studio__results { padding: 20px; }
+  .tank-studio__value output { font-size: 44px; }
+  .outcome dd { font-size: 24px; }
+  .outcome { padding: 14px; }
+}
 
 /* ---------- Maintenance ---------- */
 .task-count { padding: 4px 12px; border-radius: 14px; background: var(--amber); color: var(--amber-ink); font-size: 14px; font-weight: 600; white-space: nowrap; }
