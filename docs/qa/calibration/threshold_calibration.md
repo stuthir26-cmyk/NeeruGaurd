@@ -4,8 +4,9 @@ Owner: Member 4 · Status: **provisional, run on synthetic data** · Needs: Memb
 
 ## Proposal in one line
 
-Keep **T1 = 0.25** and **T2 = 5,000 L**, raise **T3 from 0.30 to 0.50**, and change rule (a) to read the
-overflow ratio of the **existing (baseline) tank**, not of the candidate tank. The last change matters far more
+Keep **T1 = 0.25** and **T2 = 5,000 L**, raise **T3 from 0.30 to 0.50**, change rule (a) to read the
+overflow ratio of the **existing (baseline) tank**, not of the candidate tank, and fire rule (b) only when the
+gain is below T2. The last change matters far more
 than any threshold value.
 
 ## How this was run
@@ -31,6 +32,7 @@ than any threshold value.
 | So with today's code, rule (a) rarely fires and rule (b) ("more tank alone may add little") fires instead, which is the opposite advice. | Current rules match the yardstick in **14 of 45** rows. |
 | Reading the baseline overflow instead fixes this. | Same thresholds, baseline overflow: **36 of 45** rows. T1 between 0.20 and 0.25 scores best; 0.30 drops to 31. |
 | T2 barely matters between 2,000 and 10,000 L. | 36/45 at 2,000, 5,000 and 10,000 L; 33/45 at 20,000 L. Keep 5,000 L. |
+| Rule (b) also needs a gain check: without it, it fires for upgrades that add 5,036 L (Hostel A, drier) and 38,050 L (apartment, normal). | With `incremental_used_l < T2` added, rule (b) never fires where storage helps (3 rows, all with gain below 5,000 L). |
 | Shortfall is high everywhere in Bengaluru's dry months (36–93% of demand), so T3 = 0.30 fires for every building. | At T3 = 0.50, rule (b) fires only where extra storage adds nothing (apartment block in the drier year: gain 0 L). |
 
 ## Proposed rule text for Member 2
@@ -38,7 +40,8 @@ than any threshold value.
 ```
 base_overflow_ratio = baseline.overflow_l / baseline.captured_l
 (a) base_overflow_ratio ≥ T1 and incremental_used_l ≥ T2          → "Compare more storage against demand and quote."
-(b) candidate.shortfall_l ≥ T3 × demand_total and base_overflow_ratio < T1 → "More tank capacity alone may add little."
+(b) candidate.shortfall_l ≥ T3 × demand_total and base_overflow_ratio < T1
+    and incremental_used_l < T2                                     → "More tank capacity alone may add little."
 (c) unchanged
 T1 = 0.25, T2 = 5,000 L, T3 = 0.50
 ```
