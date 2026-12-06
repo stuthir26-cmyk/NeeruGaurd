@@ -12,6 +12,7 @@
 - Add a row only when `consent_recorded` is `yes`. Rows without consent are ignored by the calibration script.
 - `survey_id` is `KG-01` … `KG-05`. No building names, street addresses, people's names or phone numbers.
 - `locality` is an area name only (for example "Kengeri Satellite Town").
+- `roof_share_to_tank_pct` is the share of the roof that drains to the tank (0–100; blank means 100).
 - Units: m², L, L/day, ₹; dates `YYYY-MM-DD`.
 - Raw sheets and photos stay in the survey lead's private folder, never in git.
 

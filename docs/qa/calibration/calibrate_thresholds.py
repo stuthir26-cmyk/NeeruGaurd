@@ -52,13 +52,18 @@ def load_survey(path: Path) -> list[tuple]:
         for row in csv.DictReader(fh):
             if not row.get("survey_id") or row.get("consent_recorded", "").lower() != "yes":
                 continue
+            share = float(row.get("roof_share_to_tank_pct") or 100)
+            if share <= 0:
+                print(f"skipping {row['survey_id']}: no roof area drains to the tank", file=sys.stderr)
+                continue
             tanks = sorted(
                 {float(row[f"quote{i}_capacity_l"]) for i in (1, 2, 3) if row.get(f"quote{i}_capacity_l")}
             )
             out.append(
                 (
                     row["survey_id"],
-                    float(row["roof_m2"]),
+                    # Only the connected share of the roof drains to the tank.
+                    float(row["roof_m2"]) * share / 100,
                     0.8,
                     float(row["daily_non_drinking_l"]),
                     float(row.get("existing_tank_l") or 0),
@@ -124,11 +129,14 @@ def main() -> None:
 
 
 def rule_for(r: dict, t1: float, t2: float, t3: float, use_baseline_overflow: bool) -> str:
-    """Mirror recommendation.evaluate_recommendation rules (a) and (b) for one row."""
+    """Mirror recommendation.evaluate_recommendation rules (a) and (b) for one row.
+
+    The proposed rule (b) also requires the gain to be below T2, so it never contradicts rule (a)'s yardstick.
+    """
     ovf = r["base_overflow_ratio"] if use_baseline_overflow else r["cand_overflow_ratio"]
     if ovf >= t1 and r["incremental_l"] >= t2:
         return "a"
-    if r["cand_shortfall_ratio"] >= t3 and ovf < t1:
+    if r["cand_shortfall_ratio"] >= t3 and ovf < t1 and r["incremental_l"] < t2:
         return "b"
     return "-"
 
