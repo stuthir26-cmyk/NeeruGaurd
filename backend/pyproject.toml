@@ -1,0 +1,9 @@
+[project]
+name = "neeruguard-backend"
+version = "0.1.0"
+description = "NeeruGuard rainwater planning, maintenance accountability, and evidence-labelled use records API"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
