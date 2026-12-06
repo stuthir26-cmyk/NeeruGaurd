@@ -1,0 +1,156 @@
+{
+  "title": "NeeruGuard hand-audited simulation days (Member 4, QA)",
+  "status": "Audited by hand against PRD §8; consumed by backend/tests/test_audit_days.py and frontend/src/lib/audit.test.ts",
+  "building": {
+    "name": "Kengeri Hostel A (synthetic seed building)",
+    "roof_m2": 100.0,
+    "factor": 0.8,
+    "demand_l_day": 500.0,
+    "capacity_l": 1000.0,
+    "note": "1 mm of rain on 1 m² of roof is 1 L. Capture per mm on this roof = 100 × 0.8 = 80 L."
+  },
+  "formula_order": [
+    "capture = rainfall_mm × roof_m2 × factor",
+    "overflow = max(0, S + capture − capacity)",
+    "available = min(capacity, S + capture)",
+    "used = min(available, demand_l_day)",
+    "S_next = available − used",
+    "shortfall = demand_l_day − used",
+    "fully_covered ⇔ shortfall < 1e-6; empty ⇔ S_next < 1e-6"
+  ],
+  "cases": [
+    {
+      "name": "audit_wet_day_overflows",
+      "kind": "wet",
+      "why": "Heavy rain into a part-filled tank: tests that overflow is computed before same-day demand.",
+      "input": {
+        "roof_m2": 100.0, "factor": 0.8, "demand_l_day": 500.0, "capacity_l": 1000.0, "opening_l": 400.0,
+        "rainfall": [{ "date": "2024-08-12", "rainfall_mm": 15.0 }]
+      },
+      "working": [
+        "capture = 15 × 100 × 0.8 = 1,200 L",
+        "S + capture = 400 + 1,200 = 1,600 L",
+        "overflow = max(0, 1,600 − 1,000) = 600 L",
+        "available = min(1,000, 1,600) = 1,000 L",
+        "used = min(1,000, 500) = 500 L",
+        "S_next = 1,000 − 500 = 500 L; shortfall = 0 L",
+        "check: 400 + 1,200 = 500 + 600 + 500 = 1,600"
+      ],
+      "expected_day": {
+        "opening_l": 400.0, "capture_l": 1200.0, "overflow_l": 600.0, "available_l": 1000.0,
+        "used_l": 500.0, "end_storage_l": 500.0, "shortfall_l": 0.0, "fully_covered": true, "empty": false
+      }
+    },
+    {
+      "name": "audit_dry_day_empties_tank",
+      "kind": "dry",
+      "why": "No rain; the stored water runs out before demand is met.",
+      "input": {
+        "roof_m2": 100.0, "factor": 0.8, "demand_l_day": 500.0, "capacity_l": 1000.0, "opening_l": 300.0,
+        "rainfall": [{ "date": "2024-02-10", "rainfall_mm": 0.0 }]
+      },
+      "working": [
+        "capture = 0 × 100 × 0.8 = 0 L",
+        "overflow = max(0, 300 + 0 − 1,000) = 0 L",
+        "available = min(1,000, 300) = 300 L",
+        "used = min(300, 500) = 300 L",
+        "S_next = 300 − 300 = 0 L (empty); shortfall = 500 − 300 = 200 L",
+        "check: 300 + 0 = 300 + 0 + 0"
+      ],
+      "expected_day": {
+        "opening_l": 300.0, "capture_l": 0.0, "overflow_l": 0.0, "available_l": 300.0,
+        "used_l": 300.0, "end_storage_l": 0.0, "shortfall_l": 200.0, "fully_covered": false, "empty": true
+      }
+    },
+    {
+      "name": "audit_partial_day_light_rain",
+      "kind": "partial",
+      "why": "Light rain into an empty tank covers part of demand; nothing is left at day end.",
+      "input": {
+        "roof_m2": 100.0, "factor": 0.8, "demand_l_day": 500.0, "capacity_l": 1000.0, "opening_l": 0.0,
+        "rainfall": [{ "date": "2024-04-22", "rainfall_mm": 3.75 }]
+      },
+      "working": [
+        "capture = 3.75 × 100 × 0.8 = 300 L",
+        "overflow = max(0, 0 + 300 − 1,000) = 0 L",
+        "available = min(1,000, 300) = 300 L",
+        "used = min(300, 500) = 300 L",
+        "S_next = 0 L; shortfall = 200 L (60% of demand covered)",
+        "check: 0 + 300 = 300 + 0 + 0"
+      ],
+      "expected_day": {
+        "opening_l": 0.0, "capture_l": 300.0, "overflow_l": 0.0, "available_l": 300.0,
+        "used_l": 300.0, "end_storage_l": 0.0, "shortfall_l": 200.0, "fully_covered": false, "empty": true
+      }
+    },
+    {
+      "name": "audit_opening_tank_full",
+      "kind": "opening_full",
+      "why": "Tank starts full: every captured litre overflows, even though 500 L is drawn later that day (PRD §11 Q1, conservative order).",
+      "input": {
+        "roof_m2": 100.0, "factor": 0.8, "demand_l_day": 500.0, "capacity_l": 1000.0, "opening_l": 1000.0,
+        "rainfall": [{ "date": "2024-10-03", "rainfall_mm": 6.25 }]
+      },
+      "working": [
+        "capture = 6.25 × 100 × 0.8 = 500 L",
+        "overflow = max(0, 1,000 + 500 − 1,000) = 500 L",
+        "available = min(1,000, 1,500) = 1,000 L",
+        "used = min(1,000, 500) = 500 L",
+        "S_next = 500 L; shortfall = 0 L",
+        "check: 1,000 + 500 = 500 + 500 + 500"
+      ],
+      "expected_day": {
+        "opening_l": 1000.0, "capture_l": 500.0, "overflow_l": 500.0, "available_l": 1000.0,
+        "used_l": 500.0, "end_storage_l": 500.0, "shortfall_l": 0.0, "fully_covered": true, "empty": false
+      }
+    },
+    {
+      "name": "audit_leap_day_29_feb",
+      "kind": "leap_day",
+      "why": "29 February must be simulated like any other day, not dropped or merged.",
+      "input": {
+        "roof_m2": 100.0, "factor": 0.8, "demand_l_day": 500.0, "capacity_l": 1000.0, "opening_l": 250.0,
+        "rainfall": [{ "date": "2024-02-29", "rainfall_mm": 5.0 }]
+      },
+      "working": [
+        "capture = 5 × 100 × 0.8 = 400 L",
+        "overflow = max(0, 250 + 400 − 1,000) = 0 L",
+        "available = min(1,000, 650) = 650 L",
+        "used = min(650, 500) = 500 L",
+        "S_next = 150 L; shortfall = 0 L",
+        "check: 250 + 400 = 500 + 0 + 150"
+      ],
+      "expected_day": {
+        "opening_l": 250.0, "capture_l": 400.0, "overflow_l": 0.0, "available_l": 650.0,
+        "used_l": 500.0, "end_storage_l": 150.0, "shortfall_l": 0.0, "fully_covered": true, "empty": false
+      }
+    }
+  ],
+  "chained_run": {
+    "name": "audit_five_day_chain",
+    "why": "The same five rainfall values run back to back, so each day's opening comes from the previous day's end storage.",
+    "input": {
+      "roof_m2": 100.0, "factor": 0.8, "demand_l_day": 500.0, "capacity_l": 1000.0, "opening_l": 1000.0,
+      "rainfall": [
+        { "date": "2024-02-27", "rainfall_mm": 6.25 },
+        { "date": "2024-02-28", "rainfall_mm": 0.0 },
+        { "date": "2024-02-29", "rainfall_mm": 15.0 },
+        { "date": "2024-03-01", "rainfall_mm": 3.75 },
+        { "date": "2024-03-02", "rainfall_mm": 0.0 }
+      ]
+    },
+    "working": [
+      "27 Feb: open 1,000, capture 500, overflow 500, used 500, end 500",
+      "28 Feb: open 500, capture 0, used 500, end 0 (empty), shortfall 0",
+      "29 Feb: open 0, capture 1,200, overflow 200, available 1,000, used 500, end 500",
+      "1 Mar: open 500, capture 300, available 800, used 500, end 300",
+      "2 Mar: open 300, capture 0, used 300, end 0 (empty), shortfall 200",
+      "totals: captured 2,000; used 2,300; overflow 700; shortfall 200; end 0",
+      "check: 1,000 + 2,000 = 2,300 + 700 + 0"
+    ],
+    "expected_totals": {
+      "captured_l": 2000.0, "used_l": 2300.0, "overflow_l": 700.0, "shortfall_l": 200.0,
+      "fully_covered_days": 4, "empty_days": 2, "end_storage_l": 0.0, "demand_total_l": 2500.0
+    }
+  }
+}

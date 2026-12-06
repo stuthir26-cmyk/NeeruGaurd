@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeeruGuard · 4-minute pitch</title>
+<style>
+  :root { --ink:#143047; --teal:#087e86; --mint:#e8f5f3; --line:#1f4d63; --warn:#b7791f; --muted:#5b7183; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #0f2433; font-family: "Inter", "Noto Sans Kannada", system-ui, sans-serif; color: var(--ink); }
+  .deck { height: 100%; display: grid; place-items: center; }
+  .slide { display: none; width: min(96vw, calc(96vh * 16 / 9)); aspect-ratio: 16 / 9; background: #f7fbfb;
+           padding: 5.5% 6.5%; position: relative; overflow: hidden; border-radius: 6px; }
+  .slide.active { display: flex; flex-direction: column; }
+  .kicker { font-size: clamp(10px, 1.2vw, 15px); letter-spacing: .14em; text-transform: uppercase; color: var(--teal); font-weight: 700; }
+  h1 { font-size: clamp(22px, 3.9vw, 52px); line-height: 1.12; margin: .5em 0 .45em; max-width: 22ch; }
+  h2 { font-size: clamp(18px, 2.7vw, 36px); line-height: 1.15; margin: .4em 0 .6em; max-width: 26ch; }
+  p, li { font-size: clamp(12px, 1.55vw, 21px); line-height: 1.5; color: var(--muted); max-width: 52ch; }
+  ul { padding-left: 1.1em; display: grid; gap: .45em; }
+  .grow { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .row { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 2.2%; margin-top: 2%; }
+  .card { background: #fff; border: 1px solid #d7e7ea; border-radius: 10px; padding: 7% 8%; }
+  .card small { display: block; font-size: clamp(9px, 1.05vw, 14px); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .card b { display: block; font-size: clamp(18px, 3vw, 40px); color: var(--ink); margin: .2em 0 .1em; font-variant-numeric: tabular-nums; }
+  .card span { font-size: clamp(9px, 1.05vw, 14px); color: var(--muted); }
+  .tag { display: inline-block; font-size: clamp(8px, .95vw, 12px); font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+         padding: .25em .6em; border-radius: 99px; background: var(--mint); color: var(--teal); margin-top: .5em; }
+  .tag.rep { background: #fdf3e2; color: var(--warn); } .tag.met { background: #e7eef6; color: var(--line); }
+  table { border-collapse: collapse; width: 100%; font-size: clamp(11px, 1.45vw, 19px); font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: .55em .7em; border-bottom: 1px solid #d7e7ea; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-size: .78em; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  tr.pick td { background: var(--mint); font-weight: 700; color: var(--ink); }
+  .foot { font-size: clamp(8px, .95vw, 12px); color: var(--muted); margin-top: auto; padding-top: 2%; }
+  .num { position: absolute; right: 3%; bottom: 4%; font-size: clamp(9px, 1vw, 13px); color: #9fb3bf; }
+  .brand { font-weight: 800; font-size: clamp(14px, 1.8vw, 24px); } .brand i { font-style: normal; color: var(--teal); }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2%; margin-top: 3%; }
+  .step { border-left: 3px solid var(--teal); padding: .2em 0 .2em 1em; }
+  .step b { display: block; font-size: clamp(13px, 1.7vw, 23px); color: var(--ink); }
+  .hint { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); color: #7d95a4; font-size: 12px; }
+  @media print { .slide { display: flex !important; page-break-after: always; width: 100vw; border-radius: 0; } .hint { display: none; } }
+</style>
+</head>
+<body>
+<div class="deck">
+
+  <section class="slide active" aria-label="Slide 1: Problem">
+    <div class="brand">neeru<i>guard</i></div>
+    <div class="grow">
+      <div class="kicker">The problem</div>
+      <h1>A roof calculator gives one number a year. A tank lives day by day.</h1>
+      <ul>
+        <li><b>Sizing without time:</b> annual yield hides wet-week overflow and dry-week empty tanks.</li>
+        <li><b>No accountability:</b> gutters and filters clog, and nobody records who was meant to clean them.</li>
+        <li><b>Inflated claims:</b> "water saved" totals mix models with guesses.</li>
+      </ul>
+    </div>
+    <div class="foot">Kengeri, Bengaluru · student pilot · non-drinking use only</div>
+    <div class="num">1 / 7</div>
+  </section>
+
+  <section class="slide" aria-label="Slide 2: One building">
+    <div class="kicker">One building</div>
+    <h2>Kengeri Hostel A</h2>
+    <div class="row" style="--n:4">
+      <div class="card"><small>Roof</small><b>100 m²</b><span>factor 0.8, not yet inspected</span></div>
+      <div class="card"><small>People</small><b>20</b><span>count only, no names</span></div>
+      <div class="card"><small>Demand</small><b>500 L/day</b><span>toilets and cleaning</span></div>
+      <div class="card"><small>Tank today</small><b>1,000 L</b><span>three quotes on file</span></div>
+    </div>
+    <p style="margin-top:4%">Synthetic, but shaped like the hostels and PGs we are surveying.</p>
+    <div class="foot">Demo building is synthetic. No real building or personal data is shown.</div>
+    <div class="num">2 / 7</div>
+  </section>
+
+  <section class="slide" aria-label="Slide 3: The slider decision">
+    <div class="kicker">Plan · the slider decision</div>
+    <h2>Same rain, every day of a year. Only the tank changes.</h2>
+    <table>
+      <thead><tr><th>Tank</th><th>Captured</th><th>Modelled use</th><th>Overflow</th><th>Covered days</th><th>Installed</th></tr></thead>
+      <tbody>
+        <tr><td>1,000 L (today)</td><td>75,240 L</td><td>53,200 L</td><td>22,040 L</td><td>96</td><td>—</td></tr>
+        <tr class="pick"><td>2,000 L</td><td>75,240 L</td><td>75,240 L</td><td>0 L</td><td>116</td><td>₹26,000</td></tr>
+        <tr><td>5,000 L</td><td>75,240 L</td><td>75,240 L</td><td>0 L</td><td>116</td><td>₹47,000</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:3%">Doubling the tank stops the spill. Going bigger adds nothing: rain, not storage, is now the limit.</p>
+    <div class="foot"><span class="tag">modelled</span> &nbsp;Synthetic 2024 rainfall, 366 days. Rain collected before same-day demand. Modelled use is potential use, not water saved.</div>
+    <div class="num">3 / 7</div>
+  </section>
+
+  <section class="slide" aria-label="Slide 4: The assigned task">
+    <div class="kicker">Act · the assigned task</div>
+    <h2>A tank is only as good as its filter.</h2>
+    <div class="steps">
+      <div class="step"><b>Assigned</b><p>Filter cleaning → Caretaker, due in 7 days.</p></div>
+      <div class="step"><b>Done</b><p>"Mesh cleaned", timestamped, optional photo with consent.</p></div>
+      <div class="step"><b>On record</b><p>Every change is an event in the task history.</p></div>
+    </div>
+    <div class="foot"><span class="tag rep">user-reported completion</span> &nbsp;Names are redacted in exports by default.</div>
+    <div class="num">4 / 7</div>
+  </section>
+
+  <section class="slide" aria-label="Slide 5: The evidence screen">
+    <div class="kicker">Track · the evidence screen</div>
+    <h2>Three cards that never add up.</h2>
+    <div class="row">
+      <div class="card"><small>Modelled use</small><b>75,240 L</b><span>2,000 L plan · one year</span><br><span class="tag">modelled</span></div>
+      <div class="card"><small>Reported use</small><b>400 L</b><span>entered by manager · 1 Dec</span><br><span class="tag rep">reported_use</span></div>
+      <div class="card"><small>Dedicated meter</small><b>750 L</b><span>RM-01 · 1–8 Dec</span><br><span class="tag met">dedicated_meter</span></div>
+    </div>
+    <p style="margin-top:3%">We never print a combined "water saved" figure. The export keeps the same separation.</p>
+    <div class="foot">Reported and meter values are QA demo entries, not pilot data.</div>
+    <div class="num">5 / 7</div>
+  </section>
+
+  <section class="slide" aria-label="Slide 6: Limitations">
+    <div class="kicker">Limitations</div>
+    <h2>What this does not show</h2>
+    <ul>
+      <li>One synthetic building so far; the 3–5 building survey is next.</li>
+      <li>Non-drinking use only. No potability, structural or legal advice.</li>
+      <li>Past rainfall and a flat daily demand; holidays change the picture.</li>
+      <li>Overflow is not lost water; it may recharge on site.</li>
+      <li>District groundwater status says nothing about one building.</li>
+    </ul>
+    <div class="foot">SDG 6, 11, 12, 13 mapping with a limitation for each: docs/pitch/sdg_mapping.md</div>
+    <div class="num">6 / 7</div>
+  </section>
+
+  <section class="slide" aria-label="Slide 7: Ask">
+    <div class="brand">neeru<i>guard</i></div>
+    <div class="grow">
+      <div class="kicker">Our ask</div>
+      <h1>Three to five Kengeri buildings.</h1>
+      <p>A roof size, a tank quote and a meter reading. We bring the consent form, the replay and the maintenance log; you keep the report.</p>
+    </div>
+    <div class="foot">Plan → Act → Track</div>
+    <div class="num">7 / 7</div>
+  </section>
+
+</div>
+<div class="hint">← → or click to move · P to print</div>
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  let i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle('active', k === i));
+    history.replaceState(null, '', '#' + (i + 1));
+  }
+  document.addEventListener('keydown', (e) => {
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) show(i + 1);
+    if (['ArrowLeft', 'PageUp'].includes(e.key)) show(i - 1);
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+    if (e.key.toLowerCase() === 'p') window.print();
+  });
+  document.addEventListener('click', (e) => show(e.clientX > innerWidth / 2 ? i + 1 : i - 1));
+  show(i);
+</script>
+</body>
+</html>
