@@ -123,6 +123,7 @@ def create_plan(
         incremental_used_l=inc_used,
         factor=building.factor,
         factor_confirmed=factor_confirmed,
+        baseline_totals=baseline_replay.totals,
     )
 
     rainfall_run = RainfallRun(

@@ -1,0 +1,38 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import en from "./en";
+import kn from "./kn";
+
+describe("translations", () => {
+  it("English and Kannada have the same keys", () => {
+    expect(Object.keys(kn).sort()).toEqual(Object.keys(en).sort());
+  });
+
+  it("every copy key used in the pages exists", () => {
+    const dirs = ["../pages", "../components", "../components/BranchedMenu", ".."];
+    const used = new Set<string>();
+    for (const dir of dirs) {
+      const url = new URL(`${dir}/`, import.meta.url);
+      for (const file of readdirSync(url)) {
+        if (!file.endsWith(".tsx")) continue;
+        const src = readFileSync(new URL(file, url), "utf8");
+        for (const m of src.matchAll(/copy\.([a-zA-Z_]+)/g)) used.add(m[1]);
+      }
+    }
+    const missing = [...used].filter((key) => !(key in en));
+    expect(missing).toEqual([]);
+  });
+
+  it("has a label for every API enum value", () => {
+    const keys = [
+      "issue_blocked_gutter", "issue_filter_cleaning", "issue_leak", "issue_other",
+      "status_open", "status_in_progress", "status_done",
+      "rule_a", "rule_b", "rule_c", "rule_balanced",
+      "type_hostel", "type_apartment", "type_school",
+    ];
+    for (const key of keys) {
+      expect(en[key], key).toBeTruthy();
+      expect(kn[key], key).toBeTruthy();
+    }
+  });
+});

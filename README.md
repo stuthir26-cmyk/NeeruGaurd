@@ -1,5 +1,73 @@
 # NeeruGuard
 
 Kengeri pilot for rainwater planning, maintenance accountability, and evidence-labelled water-use records.
+React + TypeScript + Vite frontend (`frontend/`), FastAPI + SQLite backend (`backend/`).
 
-Project source and design documents will be added in the next commit.
+## Run it on your computer
+
+You need **Python 3.11+** and **Node.js 20+**. Use two terminals: one for the backend, one for the frontend.
+
+### Terminal 1: backend (API on port 8000)
+
+Windows (PowerShell):
+
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python seed.py
+uvicorn app.main:app --reload --port 8000
+```
+
+macOS / Linux: the same, but activate with `source .venv/bin/activate`.
+
+`python seed.py` creates `backend/neeruguard.sqlite3` with the synthetic **Kengeri Hostel A** test building
+(3 quotes, 2 tasks, 4 records, 1 saved 2,000 L plan). It is safe to run again; it skips if the building exists.
+To start from a clean database, stop the server, delete `backend/neeruguard.sqlite3`, and run `python seed.py` again.
+
+Check it works: open <http://localhost:8000/api/health> (should say `"status":"ok"`) or the API docs at
+<http://localhost:8000/docs>.
+
+If PowerShell refuses to run `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once,
+or skip activation and use `.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000`.
+
+### Terminal 2: frontend (app on port 5173)
+
+```sh
+cd frontend
+npm install
+npm run dev
+```
+
+Open <http://localhost:5173>. The dev server forwards every `/api/...` request to the backend on port 8000,
+so no other setup is needed. If the backend is not running, the app shows a "server is not running" page
+with the commands above and a Retry button.
+
+To use a backend somewhere else: `NEERUGUARD_API=http://host:port npm run dev`
+(PowerShell: `$env:NEERUGUARD_API="http://host:port"; npm run dev`).
+
+### Access codes
+
+Writes (saving a building, plan, quote, task or record) and reading records need the building's access code
+(`X-Building-Token`). The seeded test building's code `neeruguard-demo-kengeri-hostel-a` is built in, so the demo
+works as is. For a building you create through the API, paste its code on the **Building** page once; the browser
+remembers it.
+
+## Tests
+
+```sh
+cd backend && pytest           # simulation, recommendation rules, API, records, demo journey
+cd frontend && npm test        # replay parity, hand-audited days, helpers, translations
+cd frontend && npm run build   # type check + production build
+```
+
+The demo journey can also be driven through the real UI: see `docs/qa/runs/ui_journey.cjs`.
+
+## Where things are
+
+- `PRD.md` — product requirements.
+- `docs/qa/` — QA script, run reports, threshold calibration (Member 4).
+- `docs/pilot/` — survey sheet, consent form, case study template.
+- `docs/pitch/` — pitch deck and script.
+- `docs/integration-contracts-m2.md`, `-m3.md` — API contracts the frontend uses.

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import BranchedMenu, { navIcons } from "./components/BranchedMenu/BranchedMenu";
 import JellyRadio from "./components/JellyRadio/JellyRadio";
 import BuildingPage from "./pages/Building";
@@ -6,71 +6,240 @@ import ImpactPage from "./pages/Impact";
 import MaintenancePage from "./pages/Maintenance";
 import Overview from "./pages/Overview";
 import PlanPage from "./pages/Plan";
-import { demoBuildings, demoTasks, getDemoWaterData } from "./lib/demo";
+import { api } from "./api/neeruguard";
+import type {
+  Building, BuildingSummary, MeterVolume, Plan, Quote, RainfallSeries, Task, WaterRecord,
+} from "./api/neeruguard";
+import { errorText } from "./lib/errors";
+import { localReplay } from "./lib/replay";
+import { getToken, setToken } from "./lib/tokens";
 import en from "./i18n/en";
 import kn from "./i18n/kn";
-import type { Building, Copy, ImpactFilter, Locale, MaintenanceTask, PageId, RainSource } from "./types";
+import type { AppActions, AppData } from "./state";
+import type { Locale, PageId, RainSource } from "./types";
 
-const pageCopy: Record<PageId, keyof Copy> = {
-  overview: "overview",
-  building: "building",
-  plan: "plan",
-  maintenance: "maintenance",
-  impact: "impact",
-};
+const SELECTED_KEY = "neeruguard.building";
+const DEFAULT_BUILDING = "kengeri-hostel-a";
+const SAMPLE_CSV_URL = `${import.meta.env.BASE_URL}sample_rainfall_2024.csv`;
+
+type LoadState = "loading" | "ready" | "offline" | "empty";
 
 export default function App() {
   const [page, setPage] = useState<PageId>("overview");
-  const [locale, setLocale] = useState<Locale>("en");
-  const [buildings, setBuildings] = useState<Building[]>(demoBuildings);
-  const [selectedBuildingId, setSelectedBuildingId] = useState(demoBuildings[0].id);
-  const [tasks, setTasks] = useState<MaintenanceTask[]>(demoTasks);
-  const [rainSource, setRainSource] = useState<RainSource>("csv");
-  const [impactFilter, setImpactFilter] = useState<ImpactFilter>("sevenDays");
-  const building = buildings.find((item) => item.id === selectedBuildingId) ?? demoBuildings[0];
-  const waterData = useMemo(() => getDemoWaterData(building), [building]);
+  const [locale, setLocale] = useState<Locale>(() => (localStorage.getItem("neeruguard.locale") === "kn" ? "kn" : "en"));
   const copy = locale === "kn" ? kn : en;
+
+  const [loadState, setLoadState] = useState<LoadState>("loading");
+  const [loadError, setLoadError] = useState("");
+  const [buildings, setBuildings] = useState<BuildingSummary[]>([]);
+  const [selectedId, setSelectedId] = useState<string>(() => localStorage.getItem(SELECTED_KEY) ?? DEFAULT_BUILDING);
+  const [building, setBuilding] = useState<Building | null>(null);
+  const [token, setTokenState] = useState<string | null>(null);
+
+  const [series, setSeries] = useState<RainfallSeries | null>(null);
+  const [rainSource, setRainSource] = useState<RainSource>("csv");
+  const [rainBusy, setRainBusy] = useState(false);
+  const [rainError, setRainError] = useState("");
+
+  const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [records, setRecords] = useState<WaterRecord[]>([]);
+  const [meter, setMeter] = useState<MeterVolume | null>(null);
+  const [recordsError, setRecordsError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     document.documentElement.lang = locale;
-    document.title = locale === "kn"
-      ? "NeeruGuard | ನೀರಿನ ನಿರ್ವಹಣೆ"
-      : "NeeruGuard | Water, well managed";
+    document.title = locale === "kn" ? "NeeruGuard | ನೀರಿನ ನಿರ್ವಹಣೆ" : "NeeruGuard | Water, well managed";
+    localStorage.setItem("neeruguard.locale", locale);
   }, [locale]);
+
+  // 1. Building list, then the selected building's profile.
+  useEffect(() => {
+    let cancelled = false;
+    setLoadState("loading");
+    api.listBuildings()
+      .then(async (list) => {
+        if (cancelled) return;
+        setBuildings(list);
+        if (list.length === 0) {
+          setLoadState("empty");
+          return;
+        }
+        const id = list.some((b) => b.id === selectedId)
+          ? selectedId
+          : (list.find((b) => b.id === DEFAULT_BUILDING) ?? list[0]).id;
+        const profile = await api.getBuilding(id);
+        if (cancelled) return;
+        setSelectedId(id);
+        setBuilding(profile);
+        setTokenState(getToken(id));
+        setLoadState("ready");
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setLoadError(errorText(error, copy));
+        setLoadState("offline");
+      });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, reloadKey]);
+
+  const buildingId = building?.id ?? null;
+
+  const refreshQuotes = useCallback(async () => {
+    if (buildingId) setQuotes(await api.listQuotes(buildingId));
+  }, [buildingId]);
+  const refreshPlans = useCallback(async () => {
+    if (buildingId) setPlans(await api.listPlans(buildingId));
+  }, [buildingId]);
+  const refreshTasks = useCallback(async () => {
+    if (buildingId) setTasks(await api.listTasks(buildingId));
+  }, [buildingId]);
+  const refreshRecords = useCallback(async () => {
+    if (!buildingId) return;
+    try {
+      const [recs, vol] = await Promise.all([api.listRecords(buildingId, token), api.meterVolume(buildingId, token)]);
+      setRecords(recs);
+      setMeter(vol);
+      setRecordsError("");
+    } catch (error) {
+      setRecords([]);
+      setMeter(null);
+      setRecordsError(errorText(error, copy));
+    }
+  }, [buildingId, token, copy]);
+
+  // 2. Per-building data.
+  useEffect(() => {
+    if (!buildingId) return;
+    setQuotes([]); setPlans([]); setTasks([]); setRecords([]); setMeter(null);
+    Promise.all([refreshQuotes(), refreshPlans(), refreshTasks()]).catch(() => undefined);
+  }, [buildingId, refreshQuotes, refreshPlans, refreshTasks]);
+  useEffect(() => {
+    refreshRecords().catch(() => undefined);
+  }, [refreshRecords]);
+
+  // 3. Rainfall: start with the bundled sample year so every page has numbers.
+  const runRain = useCallback(async (job: () => Promise<RainfallSeries>) => {
+    setRainBusy(true);
+    setRainError("");
+    try {
+      setSeries(await job());
+    } catch (error) {
+      setRainError(errorText(error, copy));
+    } finally {
+      setRainBusy(false);
+    }
+  }, [copy]);
+
+  const loadSample = useCallback(() => runRain(async () => {
+    const res = await fetch(SAMPLE_CSV_URL);
+    if (!res.ok) throw new Error(`Sample file missing (${res.status})`);
+    return api.uploadRainfall(await res.blob(), "sample_rainfall_2024.csv");
+  }), [runRain]);
+  const uploadCsv = useCallback((file: File) => runRain(() => api.uploadRainfall(file, file.name)), [runRain]);
+  const loadYear = useCallback((year: number) => runRain(() => {
+    if (!building) throw new Error("No building selected");
+    return api.historicalRainfall(year, building.latitude, building.longitude);
+  }), [runRain, building]);
+
+  useEffect(() => {
+    if (loadState === "ready" && !series && !rainBusy) loadSample().catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadState]);
+
+  const replay = useMemo(() => {
+    if (!building || !series || series.days.length === 0) return null;
+    try {
+      return localReplay({
+        roof_m2: building.roof_m2,
+        factor: building.factor,
+        demand_l_day: building.demand_l_day,
+        capacity_l: building.existing_tank_l,
+        rainfall: series.days,
+      });
+    } catch {
+      return null;
+    }
+  }, [building, series]);
 
   function navigate(nextPage: PageId) {
     setPage(nextPage);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function saveBuilding(updatedBuilding: Building) {
-    setBuildings((current) =>
-      current.map((item) => item.id === updatedBuilding.id ? updatedBuilding : item),
-    );
-  }
+  const actions: AppActions = {
+    navigate,
+    selectBuilding: (id) => {
+      localStorage.setItem(SELECTED_KEY, id);
+      setSelectedId(id);
+    },
+    setBuilding: (updated) => {
+      setBuilding(updated);
+      setBuildings((list) => list.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)));
+    },
+    saveToken: (value) => {
+      if (!buildingId) return;
+      setToken(buildingId, value);
+      setTokenState(getToken(buildingId));
+    },
+    setRainSource,
+    loadSample,
+    uploadCsv,
+    loadYear,
+    refreshQuotes,
+    refreshPlans,
+    refreshTasks,
+    refreshRecords,
+  };
 
-  function renderPage() {
-    switch (page) {
-      case "overview":
-        return <Overview building={building} openTasks={tasks.filter((task) => task.status === "due").length} copy={copy} locale={locale} onNavigate={navigate} rainfall={waterData.records} totals={waterData.totals} />;
-      case "building":
-        return <BuildingPage building={building} buildings={buildings} copy={copy} locale={locale} onSave={saveBuilding} onSelectBuilding={setSelectedBuildingId} />;
-      case "plan":
-        return <PlanPage building={building} copy={copy} locale={locale} onSourceChange={setRainSource} rainfall={waterData.records} source={rainSource} />;
-      case "maintenance":
-        return <MaintenancePage copy={copy} locale={locale} onTasksChange={setTasks} tasks={tasks} />;
-      case "impact":
-        return <ImpactPage copy={copy} filter={impactFilter} locale={locale} onFilterChange={setImpactFilter} rainfall={waterData.records} />;
-    }
-  }
-
-  const openTasks = tasks.filter((task) => task.status === "due").length;
+  const openTasks = tasks.filter((task) => task.status !== "done").length;
   const navOptions = (["overview", "building", "plan", "maintenance", "impact"] as PageId[])
     .map((value) => ({ value, label: copy[value] }));
 
+  function renderPage() {
+    if (loadState === "loading") {
+      return <p className="loading-state" role="status">{copy.loading}</p>;
+    }
+    if (loadState === "offline") {
+      return (
+        <section className="panel offline-panel" role="alert">
+          <h1>{copy.offlineTitle}</h1>
+          <p>{copy.offlineText}</p>
+          <pre className="command-block">cd backend{"\n"}python seed.py{"\n"}uvicorn app.main:app --reload --port 8000</pre>
+          {loadError && <p className="field-help">{loadError}</p>}
+          <button className="button button--primary" onClick={() => setReloadKey((k) => k + 1)} type="button">{copy.retry}</button>
+        </section>
+      );
+    }
+    if (loadState === "empty" || !building) {
+      return (
+        <section className="panel offline-panel" role="alert">
+          <h1>{copy.noBuildingsTitle}</h1>
+          <p>{copy.noBuildingsText}</p>
+          <pre className="command-block">cd backend{"\n"}python seed.py</pre>
+          <button className="button button--primary" onClick={() => setReloadKey((k) => k + 1)} type="button">{copy.retry}</button>
+        </section>
+      );
+    }
+    const data: AppData = {
+      copy, locale, building, buildings, token, series, rainSource, rainBusy, rainError,
+      replay, quotes, plans, tasks, records, meter, recordsError,
+    };
+    switch (page) {
+      case "overview": return <Overview actions={actions} data={data} />;
+      case "building": return <BuildingPage actions={actions} data={data} key={building.id} />;
+      case "plan": return <PlanPage actions={actions} data={data} key={building.id} />;
+      case "maintenance": return <MaintenancePage actions={actions} data={data} key={building.id} />;
+      case "impact": return <ImpactPage actions={actions} data={data} key={building.id} />;
+    }
+  }
+
   return (
     <>
-      <a className="skip-link" href="#main-content">{locale === "en" ? "Skip to main content" : "ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ"}</a>
+      <a className="skip-link" href="#main-content">{copy.skipLink}</a>
       <div className="app-shell">
         <aside className="sidebar">
           <a aria-label={copy.overview} className="brand" href="#overview" onClick={(event) => { event.preventDefault(); navigate("overview"); }}>
@@ -79,12 +248,12 @@ export default function App() {
           </a>
           <div className="sidebar-context">
             <small>{copy.workspace}</small>
-            <strong>{building.name}</strong>
-            <span>{building.location}</span>
+            <strong>{building?.name ?? "—"}</strong>
+            <span>{building?.locality ?? ""}</span>
           </div>
           <BranchedMenu activePage={page} badges={{ maintenance: openTasks }} copy={copy} onNavigate={navigate} />
           <div className="sidebar-footer">
-            <span className="demo-indicator"><i aria-hidden="true" />{copy.demo}</span>
+            <ConnectionIndicator copy={copy} state={loadState} synthetic={building?.is_synthetic ?? false} />
             <p>{copy.appFooter}</p>
           </div>
         </aside>
@@ -95,9 +264,9 @@ export default function App() {
               <BrandMark />
               <strong>NeeruGuard</strong>
             </div>
-            <p className="topbar-crumb"><span>{building.name}</span><b aria-hidden="true">/</b><strong>{copy[pageCopy[page]]}</strong></p>
+            <p className="topbar-crumb"><span>{building?.name ?? "NeeruGuard"}</span><b aria-hidden="true">/</b><strong>{copy[page]}</strong></p>
             <div className="topbar-actions">
-              <span className="topbar-demo"><i aria-hidden="true" />{copy.demo}</span>
+              <span className="topbar-demo"><ConnectionIndicator copy={copy} state={loadState} synthetic={building?.is_synthetic ?? false} /></span>
               <JellyRadio<Locale>
                 className="language-radio"
                 hideLabel
@@ -115,9 +284,11 @@ export default function App() {
           </header>
 
           <main className="page-content" id="main-content" tabIndex={-1}>
-            <div className="demo-banner" role="note">
-              <p><strong>{copy.demo}.</strong> {copy.demoNote}</p>
-            </div>
+            {loadState === "ready" && building?.is_synthetic && (
+              <div className="demo-banner" role="note">
+                <p><strong>{copy.syntheticTitle}.</strong> {copy.syntheticNote}</p>
+              </div>
+            )}
             {renderPage()}
           </main>
         </div>
@@ -138,6 +309,16 @@ export default function App() {
         />
       </div>
     </>
+  );
+}
+
+function ConnectionIndicator({ copy, state, synthetic }: { copy: AppData["copy"]; state: LoadState; synthetic: boolean }) {
+  if (state === "offline") return <span className="demo-indicator demo-indicator--offline"><i aria-hidden="true" />{copy.offlineShort}</span>;
+  if (state === "loading") return <span className="demo-indicator"><i aria-hidden="true" />{copy.loading}</span>;
+  return (
+    <span className={`demo-indicator demo-indicator--live${synthetic ? " demo-indicator--synthetic" : ""}`}>
+      <i aria-hidden="true" />{synthetic ? copy.liveSynthetic : copy.live}
+    </span>
   );
 }
 

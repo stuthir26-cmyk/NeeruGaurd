@@ -152,6 +152,7 @@ def seed_kengeri_hostel_a(database_url: str | None = None) -> dict[str, str]:
                 incremental_used_l=inc_used,
                 factor=building.factor,
                 factor_confirmed=building.factor_confirmed,
+                baseline_totals=base_replay.totals,
             )
             db.add(
                 Plan(

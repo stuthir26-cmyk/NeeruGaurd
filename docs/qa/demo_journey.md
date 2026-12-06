@@ -8,7 +8,7 @@ or `records` with a priority (P0 blocks the demo, P1 must fix before release, P2
 
 ```sh
 cd backend && pip install -r requirements.txt && python seed.py && uvicorn app.main:app --port 8000
-cd frontend && npm ci && VITE_API_BASE_URL=http://localhost:8000 npm run dev
+cd frontend && npm ci && npm run dev    # Vite forwards /api to the backend on :8000
 ```
 
 Seeded building: **Kengeri Hostel A** (synthetic) · 100 m² roof · factor 0.8 · 500 L/day · existing 1,000 L tank ·

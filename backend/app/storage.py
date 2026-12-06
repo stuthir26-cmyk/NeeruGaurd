@@ -102,8 +102,10 @@ def sanitize_photo(raw_bytes: bytes, *, max_bytes: int) -> tuple[bytes, str, str
                 transposed = transposed.convert("RGB")
 
             # Rebuild image pixel buffer cleanly so no EXIF, GPS, or ancillary chunks remain
-            clean = Image.new(transposed.mode, transposed.size)
-            clean.putdata(list(transposed.getdata()))
+            # (frombytes copies raw pixels only; Image.getdata is deprecated in Pillow 12+)
+            clean = Image.frombytes(transposed.mode, transposed.size, transposed.tobytes())
+            if transposed.mode == "P" and transposed.getpalette() is not None:
+                clean.putpalette(transposed.getpalette())
 
             out = io.BytesIO()
             save_kwargs: dict[str, object] = {"format": img_format}

@@ -7,10 +7,11 @@ from typing import Any, Sequence
 
 from simulation import RainDay, SimulationTotals, calculate
 
-# Placeholder thresholds calibrated by Member 4 in Week 2 (PRD §11 #3)
+# Thresholds from Member 4's calibration (docs/qa/calibration/threshold_calibration.md,
+# PRD §11 #3). Provisional: synthetic buildings and rainfall; re-run on survey data.
 T1_OVERFLOW_RATIO = 0.25
 T2_INCREMENTAL_GAIN_L = 5000.0
-T3_SHORTFALL_RATIO = 0.30
+T3_SHORTFALL_RATIO = 0.50
 DEFAULT_COLLECTION_FACTOR = 0.8
 
 
@@ -66,18 +67,27 @@ def evaluate_recommendation(
     incremental_used_l: float,
     factor: float,
     factor_confirmed: bool = False,
+    baseline_totals: SimulationTotals | None = None,
     t1: float = T1_OVERFLOW_RATIO,
     t2: float = T2_INCREMENTAL_GAIN_L,
     t3: float = T3_SHORTFALL_RATIO,
 ) -> Recommendation:
-    """Apply the three PRD F4 recommendation rules in priority order (a -> b -> c)."""
-    overflow_ratio = (totals.overflow_l / totals.captured_l) if totals.captured_l > 0 else 0.0
+    """Apply the three PRD F4 recommendation rules in priority order (a -> b -> c).
+
+    ``totals`` are the candidate tank's totals and ``baseline_totals`` the existing
+    tank's. Overflow is read from the baseline: a bigger tank is meant to stop the
+    overflow, so the candidate's own overflow says nothing about whether it helps.
+    When ``baseline_totals`` is omitted the candidate totals stand in for it.
+    """
+    base = baseline_totals if baseline_totals is not None else totals
+    overflow_ratio = (base.overflow_l / base.captured_l) if base.captured_l > 0 else 0.0
     shortfall_ratio = (totals.shortfall_l / totals.demand_total_l) if totals.demand_total_l > 0 else 0.0
 
     inputs: dict[str, Any] = {
-        "overflow_l": round(totals.overflow_l, 2),
-        "captured_l": round(totals.captured_l, 2),
+        "overflow_l": round(base.overflow_l, 2),
+        "captured_l": round(base.captured_l, 2),
         "overflow_ratio": round(overflow_ratio, 4),
+        "overflow_basis": "baseline" if baseline_totals is not None else "candidate",
         "incremental_used_l": round(incremental_used_l, 2),
         "shortfall_l": round(totals.shortfall_l, 2),
         "demand_total_l": round(totals.demand_total_l, 2),
@@ -87,16 +97,21 @@ def evaluate_recommendation(
         "thresholds": {"T1": t1, "T2": t2, "T3": t3},
     }
 
-    # Rule (a): frequent overflow and material incremental gain
-    if totals.captured_l > 0 and overflow_ratio >= t1 and incremental_used_l >= t2:
+    # Rule (a): the existing tank overflows often and a bigger one adds material use
+    if base.captured_l > 0 and overflow_ratio >= t1 and incremental_used_l >= t2:
         return Recommendation(
             rule="a",
             text="Compare more storage against demand and quote.",
             inputs=inputs,
         )
 
-    # Rule (b): high shortfall and rare overflow
-    if totals.demand_total_l > 0 and shortfall_ratio >= t3 and overflow_ratio < t1:
+    # Rule (b): high shortfall, rare overflow, and a bigger tank adds little
+    if (
+        totals.demand_total_l > 0
+        and shortfall_ratio >= t3
+        and overflow_ratio < t1
+        and incremental_used_l < t2
+    ):
         return Recommendation(
             rule="b",
             text="More tank capacity alone may add little.",
@@ -163,6 +178,7 @@ def compare_options(
             incremental_used_l=inc_used,
             factor=factor,
             factor_confirmed=factor_confirmed,
+            baseline_totals=baseline_replay.totals,
         )
         compared.append(
             ComparedOption(

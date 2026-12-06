@@ -1,6 +1,6 @@
 # Recommendation threshold calibration (PRD §11 Q3)
 
-Owner: Member 4 · Status: **provisional, run on synthetic data** · Needs: Member 2 agreement, re-run on survey data
+Owner: Member 4 · Status: **applied in `backend/recommendation.py` on 6 Dec 2026, still provisional (synthetic data)** · Needs: re-run on survey data
 
 ## Proposal in one line
 
@@ -46,9 +46,9 @@ base_overflow_ratio = baseline.overflow_l / baseline.captured_l
 T1 = 0.25, T2 = 5,000 L, T3 = 0.50
 ```
 
-`recommendation.evaluate_recommendation` currently receives only the candidate's totals, so it needs the
-baseline totals (or the baseline overflow ratio) as an extra argument. This is Member 2's code, so this
-document proposes the change and does not make it.
+Applied on 6 Dec 2026: `evaluate_recommendation` takes `baseline_totals`, and the plan route, the seed and
+`compare_options` pass the existing tank's totals. The seeded 2,000 L plan now gets rule (a). Tests:
+`backend/tests/test_recommendation_baseline.py`.
 
 ## Limitations
 
