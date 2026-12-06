@@ -1,10 +1,26 @@
-"""Pydantic v2 schemas for rainfall provenance, simulation, and comparison APIs."""
+"""Pydantic v2 schemas for rainfall, simulation, comparison, and persistence APIs."""
 
 from __future__ import annotations
 
-from typing import Any
+from datetime import date, datetime
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+def _validate_iso_date(value: str, field_name: str) -> str:
+    try:
+        date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(f"{field_name} must be an ISO date YYYY-MM-DD") from exc
+    return value
+
+
+class FieldErrorSchema(BaseModel):
+    """Consistent field-level error payload (M3 -> M1 contract)."""
+
+    field: str
+    message: str
 
 
 class RainDaySchema(BaseModel):
@@ -107,7 +123,7 @@ class CandidateOptionInput(BaseModel):
 
     capacity_l: float = Field(..., ge=0.0)
     installed_inr: float | None = Field(default=None, ge=0.0)
-    footprint_m2: float | None = Field(default=None, ge=0.0)
+    footprint_m2: float | None = Field(default=None, gt=0.0)
     supplier_note: str | None = None
 
 
@@ -164,3 +180,501 @@ class CompareResponse(BaseModel):
     day_count: int
     assumption: str
     recommendation: RecommendationSchema
+
+
+# ---------------------------------------------------------------------------
+# Member 3 schemas: Buildings, Versions, Quotes, Plans, Tasks, Records, Photos
+# ---------------------------------------------------------------------------
+
+BuildingType = Literal["hostel", "apartment", "school"]
+IssueType = Literal["blocked_gutter", "filter_cleaning", "leak", "other"]
+TaskStatus = Literal["open", "in_progress", "done"]
+EvidenceClass = Literal["reported_use", "dedicated_meter", "utility_meter"]
+
+
+class BuildingCreate(BaseModel):
+    """Create a building profile (PRD F1)."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "name": "Kengeri Hostel A",
+                "building_type": "hostel",
+                "locality": "Kengeri, Bengaluru",
+                "roof_m2": 100.0,
+                "factor": 0.8,
+                "factor_confirmed": False,
+                "existing_tank_l": 1000.0,
+                "footprint_m2": 3.0,
+                "occupants": 20,
+                "demand_l_day": 500.0,
+                "budget_inr": 50000.0,
+                "latitude": 12.9144,
+                "longitude": 77.4870,
+                "is_synthetic": True,
+            }
+        }
+    )
+
+    name: str = Field(..., min_length=1, max_length=200)
+    building_type: BuildingType
+    locality: str = Field(..., min_length=1, max_length=200)
+    roof_m2: float = Field(..., gt=0.0)
+    factor: float = Field(default=0.8, ge=0.0, le=1.0)
+    factor_confirmed: bool = False
+    existing_tank_l: float = Field(..., ge=0.0)
+    footprint_m2: float | None = Field(default=None, gt=0.0)
+    occupants: int = Field(..., gt=0)
+    demand_l_day: float = Field(..., ge=0.0)
+    budget_inr: float | None = Field(default=None, ge=0.0)
+    latitude: float = Field(..., ge=-90.0, le=90.0)
+    longitude: float = Field(..., ge=-180.0, le=180.0)
+    is_synthetic: bool = False
+    updated_by: str = Field(default="building_manager", min_length=1, max_length=120)
+
+
+class BuildingPatch(BaseModel):
+    """Partial update to a building profile; writes a building_versions row."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "roof_m2": 120.0,
+                "demand_l_day": 600.0,
+                "footprint_m2": 3.5,
+                "updated_by": "building_manager",
+            }
+        }
+    )
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    building_type: BuildingType | None = None
+    locality: str | None = Field(default=None, min_length=1, max_length=200)
+    roof_m2: float | None = Field(default=None, gt=0.0)
+    factor: float | None = Field(default=None, ge=0.0, le=1.0)
+    factor_confirmed: bool | None = None
+    existing_tank_l: float | None = Field(default=None, ge=0.0)
+    footprint_m2: float | None = Field(default=None, gt=0.0)
+    occupants: int | None = Field(default=None, gt=0)
+    demand_l_day: float | None = Field(default=None, ge=0.0)
+    budget_inr: float | None = Field(default=None, ge=0.0)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+    updated_by: str = Field(default="building_manager", min_length=1, max_length=120)
+
+
+class BuildingResponse(BaseModel):
+    """Building profile representation."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    building_type: BuildingType
+    locality: str
+    roof_m2: float
+    factor: float
+    factor_confirmed: bool
+    existing_tank_l: float
+    footprint_m2: float | None
+    occupants: int
+    demand_l_day: float
+    budget_inr: float | None
+    latitude: float
+    longitude: float
+    is_synthetic: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class BuildingCreateResponse(BuildingResponse):
+    """Returned once on building creation with its per-building access token."""
+
+    access_token: str
+
+
+class BuildingSummaryResponse(BaseModel):
+    """Compact building entry for the UI building switcher."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    building_type: BuildingType
+    locality: str
+    roof_m2: float
+    existing_tank_l: float
+    is_synthetic: bool
+    updated_at: datetime
+
+
+class BuildingVersionResponse(BaseModel):
+    """Audit row for building profile edits."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    building_id: str
+    version_number: int
+    changed_by: str
+    changed_at: datetime
+    changed_fields: dict[str, Any]
+
+
+class QuoteCreate(BaseModel):
+    """Supplier tank quotation for a building."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "capacity_l": 2000.0,
+                "installed_inr": 26000.0,
+                "footprint_m2": 2.2,
+                "supplier_note": "Local syntax dealer quote incl. base plumbing",
+                "observed_at": "2026-11-20",
+            }
+        }
+    )
+
+    capacity_l: float = Field(..., gt=0.0)
+    installed_inr: float = Field(..., ge=0.0)
+    footprint_m2: float | None = Field(default=None, gt=0.0)
+    supplier_note: str | None = Field(default=None, max_length=500)
+    observed_at: str | None = Field(default=None, max_length=40)
+
+    @field_validator("observed_at")
+    @classmethod
+    def check_observed_at(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None
+        # Accept YYYY-MM-DD or ISO datetime
+        try:
+            date.fromisoformat(value)
+        except ValueError:
+            try:
+                datetime.fromisoformat(value)
+            except ValueError as exc:
+                raise ValueError("observed_at must be ISO date YYYY-MM-DD or ISO datetime") from exc
+        return value
+
+
+class QuoteResponse(BaseModel):
+    """Saved supplier tank quotation."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    building_id: str
+    capacity_l: float
+    installed_inr: float
+    footprint_m2: float | None
+    supplier_note: str | None
+    observed_at: str | None
+    created_at: datetime
+
+
+class MonthlyBalanceSchema(BaseModel):
+    """Monthly water balance rollup for chart and export."""
+
+    month: str
+    captured_l: float
+    used_l: float
+    overflow_l: float
+
+
+class RainfallRunSummary(BaseModel):
+    """Rainfall run provenance metadata stored with a saved plan."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    source: str
+    model: str
+    latitude: float | None
+    longitude: float | None
+    start_date: str
+    end_date: str
+    fetched_at: str
+    sha256: str
+    day_count: int
+    complete_year: bool
+    missing_date_count: int
+
+
+class PlanCreate(BaseModel):
+    """Save a selected tank option using the authoritative server calculation engine."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "capacity_l": 2000.0,
+                "opening_l": 0.0,
+                "quote_id": None,
+                "factor_confirmed": False,
+                "rainfall_run": {
+                    "source": "uploaded_csv",
+                    "model": "measured_csv",
+                    "latitude": 12.9144,
+                    "longitude": 77.4870,
+                    "start_date": "2024-01-01",
+                    "end_date": "2024-01-02",
+                    "fetched_at": "2026-11-28T00:00:00+00:00",
+                    "sha256": "0" * 64,
+                    "day_count": 2,
+                    "complete_year": False,
+                    "missing_date_count": 364,
+                    "days": [
+                        {"date": "2024-01-01", "rainfall_mm": 0.0},
+                        {"date": "2024-01-02", "rainfall_mm": 20.0},
+                    ],
+                },
+            }
+        }
+    )
+
+    capacity_l: float = Field(..., ge=0.0)
+    opening_l: float = Field(default=0.0, ge=0.0)
+    quote_id: str | None = None
+    factor_confirmed: bool | None = None
+    rainfall_run: RainfallSeriesResponse
+
+    @model_validator(mode="after")
+    def validate_plan_opening(self) -> "PlanCreate":
+        if self.opening_l > self.capacity_l:
+            raise ValueError("opening_l cannot exceed capacity_l")
+        if not self.rainfall_run.days:
+            raise ValueError("rainfall_run.days cannot be empty")
+        return self
+
+
+class PlanResponse(BaseModel):
+    """Persisted tank plan with authoritative simulation results and provenance."""
+
+    id: str
+    building_id: str
+    rainfall_run_id: str
+    quote_id: str | None
+    capacity_l: float
+    opening_l: float
+    baseline_capacity_l: float
+    incremental_used_l: float
+    totals: SimulationTotalsSchema
+    monthly: list[MonthlyBalanceSchema]
+    recommendation: RecommendationSchema
+    assumption: str
+    rainfall_run: RainfallRunSummary
+    is_active: bool
+    created_at: datetime
+
+
+class TaskCreate(BaseModel):
+    """Create a maintenance task (PRD F5)."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "issue_type": "filter_cleaning",
+                "issue": "First-flush filter clogged with leaves",
+                "assignee": "Caretaker",
+                "due_date": "2026-12-02",
+                "note": "Check mesh screen before next rain",
+            }
+        }
+    )
+
+    issue_type: IssueType
+    issue: str = Field(..., min_length=1, max_length=500)
+    assignee: str = Field(..., min_length=1, max_length=120)
+    due_date: str
+    note: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("due_date")
+    @classmethod
+    def check_due_date(cls, value: str) -> str:
+        return _validate_iso_date(value, "due_date")
+
+
+class TaskPatch(BaseModel):
+    """JSON body to update or complete a maintenance task."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "status": "done",
+                "note": "Leaves removed and filter flushed",
+                "actor": "Caretaker",
+            }
+        }
+    )
+
+    status: TaskStatus | None = None
+    note: str | None = Field(default=None, max_length=1000)
+    assignee: str | None = Field(default=None, min_length=1, max_length=120)
+    due_date: str | None = None
+    issue_type: IssueType | None = None
+    issue: str | None = Field(default=None, min_length=1, max_length=500)
+    actor: str | None = Field(default=None, max_length=120)
+
+    @field_validator("due_date")
+    @classmethod
+    def check_due_date(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _validate_iso_date(value, "due_date")
+
+
+class TaskResponse(BaseModel):
+    """Maintenance task response."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    building_id: str
+    issue_type: IssueType
+    issue: str
+    assignee: str
+    due_date: str
+    status: TaskStatus
+    note: str | None
+    evidence: str | None
+    completed_at: datetime | None
+    photo_ref: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class TaskEventResponse(BaseModel):
+    """Append-only maintenance task audit event."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    task_id: str
+    building_id: str
+    event_type: str
+    from_status: str | None
+    to_status: str
+    note: str | None
+    evidence: str | None
+    actor: str | None
+    created_at: datetime
+
+
+class RecordCreate(BaseModel):
+    """Create an evidence-labelled water-use or meter-reading record (PRD F6)."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "evidence_class": "dedicated_meter",
+                "value_l": 11350.0,
+                "units": "L",
+                "meter_id": "RM-01",
+                "recorded_date": "2026-11-27",
+                "period_start": "2026-11-15",
+                "period_end": "2026-11-27",
+                "note": "Rainwater line reading after filter clean",
+            }
+        }
+    )
+
+    evidence_class: EvidenceClass
+    value_l: float = Field(..., ge=0.0)
+    units: Literal["L"] = "L"
+    meter_id: str | None = Field(default=None, max_length=80)
+    recorded_date: str
+    period_start: str | None = None
+    period_end: str | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+    @field_validator("recorded_date")
+    @classmethod
+    def check_recorded_date(cls, value: str) -> str:
+        return _validate_iso_date(value, "recorded_date")
+
+    @field_validator("period_start", "period_end")
+    @classmethod
+    def check_optional_period_dates(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None
+        return _validate_iso_date(value, "period_date")
+
+    @model_validator(mode="after")
+    def validate_period_and_meter(self) -> "RecordCreate":
+        if self.meter_id is not None:
+            cleaned = self.meter_id.strip()
+            self.meter_id = cleaned or None
+        if self.period_start and self.period_end and self.period_end < self.period_start:
+            raise ValueError("period_end cannot be earlier than period_start")
+        return self
+
+
+class RecordResponse(BaseModel):
+    """Persisted water-use or meter record."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    building_id: str
+    evidence_class: EvidenceClass
+    value_l: float
+    units: Literal["L"]
+    meter_id: str | None
+    recorded_date: str
+    period_start: str | None
+    period_end: str | None
+    note: str | None
+    created_at: datetime
+
+
+class MeterReadingInterval(BaseModel):
+    """Volume between two consecutive dedicated-meter readings."""
+
+    meter_id: str
+    from_date: str
+    to_date: str
+    from_value_l: float
+    to_value_l: float
+    difference_l: float
+    usable_volume_l: float | None
+    units: Literal["L"] = "L"
+    status: Literal["ok", "meter_reset_or_error"]
+    flag: str | None = None
+
+
+class MeterSummary(BaseModel):
+    """Paired reading summary for one dedicated rainwater meter_id."""
+
+    meter_id: str
+    reading_count: int
+    valid_pair_count: int
+    reset_or_error_count: int
+    total_measured_l: float
+    units: Literal["L"] = "L"
+    intervals: list[MeterReadingInterval]
+
+
+class MeterVolumeResponse(BaseModel):
+    """Paired dedicated-meter volume calculation for a building."""
+
+    building_id: str
+    status: Literal["paired_readings_available", "no_paired_readings"]
+    total_measured_l: float | None
+    units: Literal["L"] = "L"
+    meters: list[MeterSummary]
+    utility_meter_excluded_note: str
+
+
+class PhotoUploadResponse(BaseModel):
+    """Metadata returned when a task photo is uploaded privately."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    building_id: str
+    task_id: str
+    content_type: str
+    size_bytes: int
+    consent_given: bool
+    exif_stripped: bool
+    created_at: datetime

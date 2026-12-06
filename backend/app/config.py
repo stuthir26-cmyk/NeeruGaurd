@@ -1,7 +1,10 @@
 """Backend configuration loaded from environment variables."""
 
+from __future__ import annotations
+
 import os
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -14,12 +17,16 @@ class Settings:
     max_csv_bytes: int
     timezone: str
     min_historical_year: int
+    database_url: str
+    private_photos_dir: str
+    max_photo_bytes: int
 
 
 def get_settings() -> Settings:
     """Load settings from environment variables."""
     raw_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
     origins = tuple(o.strip() for o in raw_origins.split(",") if o.strip())
+    default_photos_dir = str(Path(__file__).resolve().parents[1] / "private_photos")
     return Settings(
         cors_origins=origins,
         open_meteo_base_url=os.getenv(
@@ -30,4 +37,7 @@ def get_settings() -> Settings:
         max_csv_bytes=int(os.getenv("MAX_CSV_BYTES", str(1024 * 1024))),
         timezone=os.getenv("RAINFALL_TIMEZONE", "Asia/Kolkata"),
         min_historical_year=int(os.getenv("MIN_HISTORICAL_YEAR", "1940")),
+        database_url=os.getenv("DATABASE_URL", "sqlite:///neeruguard.sqlite3"),
+        private_photos_dir=os.getenv("PRIVATE_PHOTOS_DIR", default_photos_dir),
+        max_photo_bytes=int(os.getenv("MAX_PHOTO_BYTES", str(5 * 1024 * 1024))),
     )
