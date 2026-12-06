@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import BranchedMenu from "./components/BranchedMenu/BranchedMenu";
+import BranchedMenu, { navIcons } from "./components/BranchedMenu/BranchedMenu";
 import JellyRadio from "./components/JellyRadio/JellyRadio";
 import BuildingPage from "./pages/Building";
 import ImpactPage from "./pages/Impact";
@@ -52,7 +52,7 @@ export default function App() {
   function renderPage() {
     switch (page) {
       case "overview":
-        return <Overview buildingName={building.name} copy={copy} locale={locale} onNavigate={navigate} rainfall={waterData.records} totals={waterData.totals} />;
+        return <Overview building={building} openTasks={tasks.filter((task) => task.status === "due").length} copy={copy} locale={locale} onNavigate={navigate} rainfall={waterData.records} totals={waterData.totals} />;
       case "building":
         return <BuildingPage building={building} buildings={buildings} copy={copy} locale={locale} onSave={saveBuilding} onSelectBuilding={setSelectedBuildingId} />;
       case "plan":
@@ -64,23 +64,27 @@ export default function App() {
     }
   }
 
+  const openTasks = tasks.filter((task) => task.status === "due").length;
+  const navOptions = (["overview", "building", "plan", "maintenance", "impact"] as PageId[])
+    .map((value) => ({ value, label: copy[value] }));
+
   return (
     <>
       <a className="skip-link" href="#main-content">{locale === "en" ? "Skip to main content" : "ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ"}</a>
       <div className="app-shell">
         <aside className="sidebar">
           <a aria-label={copy.overview} className="brand" href="#overview" onClick={(event) => { event.preventDefault(); navigate("overview"); }}>
-            <span className="brand-mark" aria-hidden="true"><i /></span>
-            <span><strong>neeru<span>guard</span></strong><small>{copy.brandLine}</small></span>
+            <BrandMark />
+            <span className="brand__text"><strong>NeeruGuard</strong><small>{copy.brandLine}</small></span>
           </a>
           <div className="sidebar-context">
-            <span className="context-icon" aria-hidden="true">⌂</span>
-            <span><small>{copy.workspace}</small><strong>{building.name}</strong></span>
-            <span className="context-chevron" aria-hidden="true">⌄</span>
+            <small>{copy.workspace}</small>
+            <strong>{building.name}</strong>
+            <span>{building.location}</span>
           </div>
-          <BranchedMenu activePage={page} copy={copy} onNavigate={navigate} />
+          <BranchedMenu activePage={page} badges={{ maintenance: openTasks }} copy={copy} onNavigate={navigate} />
           <div className="sidebar-footer">
-            <span className="demo-indicator"><i />{copy.demo}</span>
+            <span className="demo-indicator"><i aria-hidden="true" />{copy.demo}</span>
             <p>{copy.appFooter}</p>
           </div>
         </aside>
@@ -88,50 +92,60 @@ export default function App() {
         <div className="app-main">
           <header className="topbar">
             <div className="mobile-brand">
-              <span className="brand-mark" aria-hidden="true"><i /></span>
-              <strong>neeru<span>guard</span></strong>
+              <BrandMark />
+              <strong>NeeruGuard</strong>
             </div>
-            <div className="topbar-crumb"><span>{copy.workspace}</span><b aria-hidden="true">/</b><strong>{copy[pageCopy[page]]}</strong></div>
+            <p className="topbar-crumb"><span>{building.name}</span><b aria-hidden="true">/</b><strong>{copy[pageCopy[page]]}</strong></p>
             <div className="topbar-actions">
-              <span className="topbar-demo"><i />{copy.demo}</span>
-              <label className="language-select">
-                <span className="sr-only">{copy.language}</span>
-                <select aria-label={copy.language} onChange={(event) => setLocale(event.target.value === "kn" ? "kn" : "en")} value={locale}>
-                  <option value="en">{copy.english}</option>
-                  <option value="kn">{copy.kannada}</option>
-                </select>
-              </label>
-              <span aria-label={copy.workspace} className="profile-avatar">N</span>
+              <span className="topbar-demo"><i aria-hidden="true" />{copy.demo}</span>
+              <JellyRadio<Locale>
+                className="language-radio"
+                hideLabel
+                label={copy.language}
+                name="language"
+                onChange={setLocale}
+                options={[
+                  { value: "en", label: "EN" },
+                  { value: "kn", label: copy.kannada },
+                ]}
+                size="sm"
+                value={locale}
+              />
             </div>
           </header>
 
           <main className="page-content" id="main-content" tabIndex={-1}>
             <div className="demo-banner" role="note">
-              <span className="demo-banner__icon" aria-hidden="true">i</span>
               <p><strong>{copy.demo}.</strong> {copy.demoNote}</p>
-              <span className="demo-banner__water" aria-hidden="true">⌁</span>
             </div>
             {renderPage()}
-            <footer className="page-footer">{copy.appFooter}<span>·</span>{copy.demo}</footer>
           </main>
         </div>
       </div>
       <div className="mobile-navigation">
         <JellyRadio<PageId>
           className="mobile-navigation__radio"
+          hideLabel
           label={copy.mobileNav}
           name="mobile-navigation"
           onChange={navigate}
-          options={[
-            { value: "overview", label: copy.overview },
-            { value: "building", label: copy.building },
-            { value: "plan", label: copy.plan },
-            { value: "maintenance", label: copy.maintenance },
-            { value: "impact", label: copy.impact },
-          ]}
+          options={navOptions}
+          renderPrefix={(value) => (
+            <svg aria-hidden="true" className="nav-icon" viewBox="0 0 20 20"><path d={navIcons[value]} /></svg>
+          )}
+          size="lg"
           value={page}
         />
       </div>
     </>
+  );
+}
+
+function BrandMark() {
+  return (
+    <svg aria-hidden="true" className="brand-mark" viewBox="0 0 32 32">
+      <path className="brand-mark__drop" d="M16 3c4.5 6 9 10.6 9 16a9 9 0 0 1-18 0c0-5.4 4.5-10 9-16z" />
+      <path className="brand-mark__level" d="M8.2 20.5c2.6-1.4 5.2 1.4 7.8 0s5.2-1.4 7.8 0" />
+    </svg>
   );
 }

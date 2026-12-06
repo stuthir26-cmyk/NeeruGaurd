@@ -2,15 +2,15 @@ import type { Copy } from "../types";
 
 const en: Copy = {
   brandLine: "Water, well managed",
-  workspace: "COMMUNITY WATER",
+  workspace: "Community water",
   overview: "Overview",
   building: "Building",
   plan: "Water plan",
   maintenance: "Maintenance",
   impact: "Impact",
-  planGroup: "PLAN",
-  actGroup: "ACT",
-  trackGroup: "TRACK",
+  planGroup: "Plan",
+  actGroup: "Act",
+  trackGroup: "Track",
   demo: "Demo data",
   demoNote: "You’re viewing sample data. Changes stay in this browser session.",
   language: "Language",
@@ -18,7 +18,7 @@ const en: Copy = {
   kannada: "ಕನ್ನಡ",
   welcome: "A clearer view of your water",
   welcomeText: "Small steps today. More resilient communities tomorrow.",
-  overviewEyebrow: "COMMUNITY SNAPSHOT",
+  overviewEyebrow: "This week at a glance",
   thisSeason: "This season",
   totalCaptured: "Rain captured",
   waterUsed: "Rainwater used",
@@ -127,6 +127,12 @@ const en: Copy = {
   sourceLabel: "Source",
   appFooter: "Built for communities. Designed around every drop.",
   mobileNav: "Main navigation",
+  modelled: "Modelled",
+  tankNow: "In the tank now",
+  dayByDay: "Did the tank cover each day?",
+  covered: "Covered",
+  shortDay: "Short",
+  openTaskCount: "open tasks",
 };
 
 export default en;

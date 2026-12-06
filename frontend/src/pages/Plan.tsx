@@ -27,8 +27,7 @@ export default function PlanPage({
       <PageHeading description={copy.planIntro} title={copy.planTitle} />
       <section className="panel plan-controls">
         <div className="panel-heading">
-          <div><p className="eyebrow">{copy.source}</p><h2>{copy.switchBuilding}: {building.name}</h2></div>
-          <span className="step-number">01</span>
+          <div><h2>{copy.switchBuilding}: {building.name}</h2></div>
         </div>
         <JellyRadio
           label={copy.source}
@@ -48,7 +47,7 @@ export default function PlanPage({
 
       <div className="content-grid content-grid--plan">
         <section className="panel plan-estimate">
-          <div className="panel-heading"><div><p className="eyebrow">{copy.demo}</p><h2>{copy.supplyEstimate}</h2></div><span className="panel-icon" aria-hidden="true">⌁</span></div>
+          <div className="panel-heading"><div><h2>{copy.supplyEstimate}</h2></div></div>
           <p className="muted">{copy.supplyEstimateHint}</p>
           {source === "csv" ? (
             <div className="estimate-number">{formatLitres(potentialCapture, locale)}<small>{copy.lastSevenDays}</small></div>
@@ -75,7 +74,7 @@ export default function PlanPage({
       </div>
 
       <section className="panel table-panel">
-        <div className="panel-heading"><div><p className="eyebrow">{copy.lastSevenDays}</p><h2>{copy.planTable}</h2></div><span className="table-caption">{copy.demo}</span></div>
+        <div className="panel-heading"><div><p className="eyebrow">{copy.lastSevenDays}</p><h2>{copy.planTable}</h2></div></div>
         {source === "csv" ? (
           <div className="table-scroll">
             <table>

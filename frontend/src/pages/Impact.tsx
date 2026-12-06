@@ -44,6 +44,7 @@ export default function ImpactPage({
         action={
           <JellyRadio
             className="heading-filter"
+            hideLabel
             label={copy.impactTitle}
             name="impact-filter"
             onChange={onFilterChange}
@@ -61,7 +62,7 @@ export default function ImpactPage({
             <span className={`metric-icon metric-icon--${metric.tone}`} aria-hidden="true">{["↗", "⌁", "⌄", "−"][index]}</span>
             <p className="metric-label">{metric.label}</p>
             <p className="metric-value">{formatLitres(metric.value, locale)}</p>
-            <span className="metric-period">{filter === "fourDays" ? copy.lastFourDays : copy.lastSevenDays} · {copy.demo}</span>
+            <span className="metric-period">{filter === "fourDays" ? copy.lastFourDays : copy.lastSevenDays} <span className="chip chip--modelled">{copy.modelled}</span></span>
           </article>
         ))}
       </section>
@@ -70,7 +71,6 @@ export default function ImpactPage({
         <section className="panel water-story">
           <div className="panel-heading">
             <div><p className="eyebrow">{copy.lastSevenDays}</p><h2>{copy.impactChart}</h2></div>
-            <span className="panel-icon" aria-hidden="true">⌁</span>
           </div>
           <WaterChart
             capturedLabel={copy.capture}

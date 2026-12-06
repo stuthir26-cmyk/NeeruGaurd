@@ -126,6 +126,12 @@ const kn: Copy = {
   quoteUnavailable: "ಪರಿಶೀಲಿತ ಸಮುದಾಯದ ಉಲ್ಲೇಖ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ.",
   sourceLabel: "ಮೂಲ",
   appFooter: "ಸಮುದಾಯಗಳಿಗಾಗಿ. ಪ್ರತಿ ಹನಿಯನ್ನೂ ಗಮನದಲ್ಲಿಟ್ಟು.",
+  modelled: "ಮಾದರಿ ಅಂದಾಜು",
+  tankNow: "ಈಗ ಟ್ಯಾಂಕ್‌ನಲ್ಲಿ",
+  dayByDay: "ಪ್ರತಿ ದಿನದ ಬೇಡಿಕೆ ಪೂರೈಸಿತೇ?",
+  covered: "ಪೂರೈಸಿದೆ",
+  shortDay: "ಕೊರತೆ",
+  openTaskCount: "ಬಾಕಿ ಕೆಲಸಗಳು",
   mobileNav: "ಮುಖ್ಯ ನ್ಯಾವಿಗೇಶನ್",
 };
 
