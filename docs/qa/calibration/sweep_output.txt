@@ -1,0 +1,52 @@
+
+Rule outcome per row; 'storage helps' = candidate adds >= 5,000 L/yr per 1,000 L of extra tank
+  current (T1=.25,T2=5000,T3=.30, candidate overflow): rule (a) matches 'storage helps' in 14/45 rows
+  proposed (T1=.25,T2=5000,T3=.50, baseline overflow): rule (a) matches 'storage helps' in 36/45 rows
+
+building           year      base   cand  b_ovf b_short  c_ovf c_short   incr_L  L/1000L
+----------------------------------------------------------------------------------------
+Hostel A (seed)    normal    1000   2000   0.29    0.71   0.00    0.59    22040    22040
+Hostel A (seed)    normal    1000   3000   0.29    0.71   0.00    0.59    22040    11020
+Hostel A (seed)    normal    1000   5000   0.29    0.71   0.00    0.59    22040     5510
+Hostel A (seed)    wetter    1000   2000   0.44    0.70   0.07    0.50    35980    35980
+Hostel A (seed)    wetter    1000   3000   0.44    0.70   0.03    0.48    40320    20160
+Hostel A (seed)    wetter    1000   5000   0.44    0.70   0.00    0.47    42488    10622
+Hostel A (seed)    drier     1000   2000   0.10    0.74   0.00    0.71     5036     5036
+Hostel A (seed)    drier     1000   3000   0.10    0.74   0.00    0.71     5036     2518
+Hostel A (seed)    drier     1000   5000   0.10    0.74   0.00    0.71     5036     1259
+Small PG           normal     500   1000   0.53    0.74   0.18    0.55    21648    43296
+Small PG           normal     500   2000   0.53    0.74   0.04    0.47    29780    19853
+Small PG           normal     500   3000   0.53    0.74   0.02    0.46    30780    12312
+Small PG           wetter     500   1000   0.64    0.74   0.33    0.52    24187    48374
+Small PG           wetter     500   2000   0.64    0.74   0.22    0.44    32945    21963
+Small PG           wetter     500   3000   0.64    0.74   0.21    0.44    33945    13578
+Small PG           drier      500   1000   0.36    0.75   0.00    0.62    14984    29968
+Small PG           drier      500   2000   0.36    0.75   0.00    0.62    14984     9989
+Small PG           drier      500   3000   0.36    0.75   0.00    0.62    14984     5994
+Apartment block    normal    5000  10000   0.13    0.73   0.00    0.69    38050     7610
+Apartment block    normal    5000  15000   0.13    0.73   0.00    0.69    38050     3805
+Apartment block    normal    5000  20000   0.13    0.73   0.00    0.69    38050     2537
+Apartment block    wetter    5000  10000   0.28    0.71   0.00    0.60   102445    20489
+Apartment block    wetter    5000  15000   0.28    0.71   0.00    0.60   102445    10244
+Apartment block    wetter    5000  20000   0.28    0.71   0.00    0.60   102445     6830
+Apartment block    drier     5000  10000   0.00    0.78   0.00    0.78        0        0
+Apartment block    drier     5000  15000   0.00    0.78   0.00    0.78        0        0
+Apartment block    drier     5000  20000   0.00    0.78   0.00    0.78        0        0
+Primary school     normal    5000  10000   0.42    0.52   0.30    0.43    51180    10236
+Primary school     normal    5000  20000   0.42    0.52   0.28    0.41    61180     4079
+Primary school     normal    5000  30000   0.42    0.52   0.26    0.39    71180     2847
+Primary school     wetter    5000  10000   0.55    0.52   0.44    0.40    62660    12532
+Primary school     wetter    5000  20000   0.55    0.52   0.42    0.38    72660     4844
+Primary school     wetter    5000  30000   0.55    0.52   0.41    0.36    82660     3306
+Primary school     drier     5000  10000   0.20    0.54   0.08    0.47    40052     8010
+Primary school     drier     5000  20000   0.20    0.54   0.05    0.45    50052     3337
+Primary school     drier     5000  30000   0.20    0.54   0.01    0.43    60052     2402
+Large hostel       normal    2000   5000   0.45    0.92   0.00    0.86    89656    29885
+Large hostel       normal    2000  10000   0.45    0.92   0.00    0.86    89656    11207
+Large hostel       normal    2000  15000   0.45    0.92   0.00    0.86    89656     6897
+Large hostel       wetter    2000   5000   0.57    0.92   0.09    0.84   125046    41682
+Large hostel       wetter    2000  10000   0.57    0.92   0.00    0.82   147813    18477
+Large hostel       wetter    2000  15000   0.57    0.92   0.00    0.82   147813    11370
+Large hostel       drier     2000   5000   0.25    0.93   0.00    0.90    35356    11785
+Large hostel       drier     2000  10000   0.25    0.93   0.00    0.90    35356     4419
+Large hostel       drier     2000  15000   0.25    0.93   0.00    0.90    35356     2720
