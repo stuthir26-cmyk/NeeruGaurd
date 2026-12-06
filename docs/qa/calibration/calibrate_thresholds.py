@@ -52,6 +52,10 @@ def load_survey(path: Path) -> list[tuple]:
         for row in csv.DictReader(fh):
             if not row.get("survey_id") or row.get("consent_recorded", "").lower() != "yes":
                 continue
+            share = float(row.get("roof_share_to_tank_pct") or 100)
+            if share <= 0:
+                print(f"skipping {row['survey_id']}: no roof area drains to the tank", file=sys.stderr)
+                continue
             tanks = sorted(
                 {float(row[f"quote{i}_capacity_l"]) for i in (1, 2, 3) if row.get(f"quote{i}_capacity_l")}
             )
@@ -59,7 +63,7 @@ def load_survey(path: Path) -> list[tuple]:
                 (
                     row["survey_id"],
                     # Only the connected share of the roof drains to the tank.
-                    float(row["roof_m2"]) * float(row.get("roof_share_to_tank_pct") or 100) / 100,
+                    float(row["roof_m2"]) * share / 100,
                     0.8,
                     float(row["daily_non_drinking_l"]),
                     float(row.get("existing_tank_l") or 0),
