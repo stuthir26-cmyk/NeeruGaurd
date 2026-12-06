@@ -81,7 +81,7 @@ export default function BuildingPage({
       <div className="content-grid content-grid--building">
         <section className="panel form-panel">
           <div className="panel-heading">
-            <div><p className="eyebrow">{copy.switchBuilding}</p><h2>{form.name}</h2></div>
+            <div><h2>{form.name}</h2><p className="muted">{form.location}</p></div>
             <span className="building-avatar" aria-hidden="true">
               {form.name.split(" ").map((word) => word[0]).join("").slice(0, 2).toUpperCase()}
             </span>
@@ -114,7 +114,7 @@ export default function BuildingPage({
             ))}
             <p className="field-help">{copy.buildingHelp}</p>
             <div className="form-actions">
-              <button className="button button--primary" type="submit">{copy.saveBuilding}<span aria-hidden="true"> →</span></button>
+              <button className="button button--primary" type="submit">{copy.saveBuilding}</button>
               {saved && <span aria-live="polite" className="success-message">{copy.savedLocally}</span>}
             </div>
           </form>
@@ -122,23 +122,22 @@ export default function BuildingPage({
 
         <aside className="building-aside">
           <section className="panel building-illustration">
-            <span className="illustration-sun" aria-hidden="true" />
-            <div className="illustration-cloud" aria-hidden="true">☁</div>
-            <div className="house-illustration" aria-hidden="true">
-              <span className="house-roof" />
-              <span className="house-wall"><i /><i /></span>
-              <span className="house-tank" />
-              <span className="house-ground" />
-            </div>
-            <p className="eyebrow">{copy.demo}</p>
-            <h2>{form.name}</h2>
-            <p>{form.location}</p>
+            <svg aria-hidden="true" className="catchment-diagram" viewBox="0 0 280 170">
+              <g className="catchment-diagram__rain">
+                <path d="M60 8v14M92 4v14M124 10v14M156 4v14M188 8v14" />
+              </g>
+              <path className="catchment-diagram__roof" d="M34 70 122 34l88 36" />
+              <path className="catchment-diagram__wall" d="M50 66v86h144V66" />
+              <path className="catchment-diagram__pipe" d="M210 70h22v34" />
+              <rect className="catchment-diagram__tank" height="52" rx="8" width="44" x="210" y="104" />
+              <rect className="catchment-diagram__water" height="30" rx="4" width="36" x="214" y="122" />
+              <path className="catchment-diagram__ground" d="M16 156h252" />
+            </svg>
             <div className="building-facts">
               <span>{formatNumber(form.roofM2, locale)} m² <small>{copy.roofArea}</small></span>
               <span>{formatNumber(form.capacityL, locale)} L <small>{copy.tankCapacity}</small></span>
             </div>
           </section>
-          <div className="aside-note"><span aria-hidden="true">i</span><p>{copy.demoNote}</p></div>
         </aside>
       </div>
     </>

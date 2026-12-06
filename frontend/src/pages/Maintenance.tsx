@@ -94,11 +94,12 @@ export default function MaintenancePage({
       <div className="content-grid content-grid--maintenance">
         <section className="panel tasks-panel">
           <div className="panel-heading">
-            <div><p className="eyebrow">{copy.demo}</p><h2>{copy.taskList}</h2></div>
+            <div><h2>{copy.taskList}</h2></div>
             <span className="task-count">{tasks.filter((task) => task.status === "due").length} {copy.due.toLowerCase()}</span>
           </div>
           <JellyRadio
             className="filter-radio"
+            hideLabel
             label={copy.taskList}
             name="task-filter"
             onChange={setFilter}
@@ -148,7 +149,7 @@ export default function MaintenancePage({
                     </div>
                   ) : task.status === "due" ? (
                     <button className="text-button task-complete" onClick={() => { setCompletingId(task.id); setCompletionNote(""); }} type="button">
-                      {copy.complete}<span aria-hidden="true"> →</span>
+                      {copy.complete}
                     </button>
                   ) : null}
                 </div>
@@ -159,8 +160,7 @@ export default function MaintenancePage({
 
         <section className="panel task-form-panel">
           <div className="panel-heading">
-            <div><p className="eyebrow">{copy.demo}</p><h2>{copy.addTask}</h2></div>
-            <span className="panel-icon" aria-hidden="true">＋</span>
+            <div><h2>{copy.addTask}</h2></div>
           </div>
           <form className="field-form" noValidate onSubmit={addTask}>
             <JellyRadio
@@ -243,7 +243,7 @@ export default function MaintenancePage({
               <span aria-hidden="true">＋</span> {copy.addEvidence}
             </button>
             <p className="field-help" id="evidence-unavailable">{copy.evidenceUnavailable}</p>
-            <button className="button button--primary" type="submit">{copy.saveTask}<span aria-hidden="true"> →</span></button>
+            <button className="button button--primary" type="submit">{copy.saveTask}</button>
             {notice && <span aria-live="polite" className="success-message">{notice}</span>}
           </form>
         </section>
