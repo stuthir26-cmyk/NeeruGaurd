@@ -131,6 +131,9 @@ export default function App() {
     const mine = ++rainRequest.current;
     setRainBusy(true);
     setRainError("");
+    // Never show, or save a plan with, another place's rainfall while this one loads.
+    setSiteRain(null);
+    setSeries(null);
     try {
       const rain = await api.siteRainfall(latitude, longitude);
       if (mine !== rainRequest.current) return;

@@ -170,24 +170,24 @@ def answer(payload: object) -> object:
 
 def test_site_rainfall_splits_history_from_this_year() -> None:
     today = date(2026, 12, 22)
-    with answer(era5(date(2016, 1, 1), today)) as call:
+    with answer(era5(date(2015, 1, 1), today)) as call:
         rain = fetch_site_rainfall(lat=LAT, lon=LON, today=today)
-    assert "start_date=2016-01-01" in call.call_args.args[0].full_url
+    assert "start_date=2015-01-01" in call.call_args.args[0].full_url
     assert (rain.history[0].date, rain.history[-1].date) == ("2016-01-01", "2025-12-31")
     assert (rain.current[0].date, rain.current[-1].date) == ("2026-01-01", "2026-12-17")
 
 
 def test_early_january_uses_the_last_finished_year() -> None:
     today = date(2027, 1, 3)
-    with answer(era5(date(2017, 1, 1), today)):
+    with answer(era5(date(2016, 1, 1), today)):
         rain = fetch_site_rainfall(lat=LAT, lon=LON, today=today)
-    assert rain.history[-1].date == "2025-12-31"
+    assert (rain.history[0].date, rain.history[-1].date) == ("2016-01-01", "2025-12-31")
     assert rain.current[-1].date == "2026-12-29"
 
 
 def test_a_gap_in_the_middle_is_an_error() -> None:
     today = date(2026, 12, 22)
-    payload = era5(date(2016, 1, 1), today)
+    payload = era5(date(2015, 1, 1), today)
     payload["daily"]["precipitation_sum"][100] = None
     with answer(payload), pytest.raises(RainfallUpstreamError):
         fetch_site_rainfall(lat=LAT, lon=LON, today=today)
@@ -195,7 +195,7 @@ def test_a_gap_in_the_middle_is_an_error() -> None:
 
 def test_rainfall_endpoint_reports_totals_and_reuses_the_answer(client: TestClient) -> None:
     today = site.datetime.now(site.timezone(timedelta(hours=5, minutes=30))).date()
-    with answer(era5(date(today.year - 10, 1, 1), today, missing_tail=0)) as call:
+    with answer(era5(date(today.year - 11, 1, 1), today, missing_tail=0)) as call:
         body = client.get("/api/site/rainfall", params={"lat": LAT, "lon": LON}).json()
         client.get("/api/site/rainfall", params={"lat": LAT + 0.001, "lon": LON})
     assert call.call_count == 1

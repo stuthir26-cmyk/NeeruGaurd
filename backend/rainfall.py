@@ -209,7 +209,7 @@ def fetch_site_rainfall(
     trailing days are dropped; an empty day anywhere else is an error, never filled.
     """
     _, last_year = allowed_year_range(tz_name=tz_name, today=today)
-    first_year = last_year - years + 1
+    first_year = last_year - years  # one spare, for early January (see below)
     end = today or datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
     params = urllib.parse.urlencode(
         {
@@ -251,7 +251,7 @@ def fetch_site_rainfall(
     # `expected` is now the first day without data. In early January last year may still
     # be waiting for its final days, so the split follows the data, not the calendar.
     split = f"{expected.year}-01-01"
-    history = [d for d in days if d.date < split]
+    history = [d for d in days if f"{expected.year - years}-01-01" <= d.date < split]
     if not history:
         raise RainfallUpstreamError("Open-Meteo returned no complete year of rainfall")
     return SiteRainfall(
