@@ -13,6 +13,7 @@ from app.auth import get_building_or_404, require_building_token
 from app.db import get_db
 from app.models import Building, Task, TaskEvent
 from app.schemas import TaskCreate, TaskEventResponse, TaskPatch, TaskResponse, TaskStatus
+from app.services.alerts import get_contact_or_404, send_task_alerts
 
 router = APIRouter(prefix="/api/buildings/{building_id}/tasks", tags=["tasks"])
 
@@ -43,6 +44,7 @@ def create_task(
             response.status_code = status.HTTP_200_OK
             return TaskResponse.model_validate(existing)
 
+    contact = get_contact_or_404(payload.contact_id, building.id, db) if payload.contact_id else None
     now = datetime.now(timezone.utc)
     task = Task(
         building_id=building.id,
@@ -86,7 +88,10 @@ def create_task(
             created_at=now,
         )
     )
+    # The fault is saved before anything is sent, so a provider problem never loses the report.
     db.commit()
+    if contact is not None:
+        send_task_alerts(db, building, task, contact)
     db.refresh(task)
     return TaskResponse.model_validate(task)
 

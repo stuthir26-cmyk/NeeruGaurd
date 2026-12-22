@@ -80,6 +80,9 @@ class Building(Base):
     photos: Mapped[list["Photo"]] = relationship(
         back_populates="building", cascade="all, delete-orphan", passive_deletes=True
     )
+    contacts: Mapped[list["Contact"]] = relationship(
+        back_populates="building", cascade="all, delete-orphan", passive_deletes=True
+    )
 
 
 class BuildingVersion(Base):
@@ -212,6 +215,7 @@ class Task(Base):
     photos: Mapped[list["Photo"]] = relationship(
         back_populates="task", cascade="all, delete-orphan", passive_deletes=True
     )
+    alerts: Mapped[list["Alert"]] = relationship(cascade="all, delete-orphan", passive_deletes=True)
 
 
 class TaskEvent(Base):
@@ -281,3 +285,48 @@ class Photo(Base):
 
     building: Mapped["Building"] = relationship(back_populates="photos")
     task: Mapped["Task"] = relationship(back_populates="photos")
+
+
+class Contact(Base):
+    """Person (such as a plumber) who is texted or called when a fault is reported."""
+
+    __tablename__ = "contacts"
+    __table_args__ = (UniqueConstraint("building_id", "phone", name="uq_contacts_building_phone"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
+    building_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("buildings.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    role: Mapped[str] = mapped_column(String(80), nullable=False)
+    phone: Mapped[str] = mapped_column(String(16), nullable=False)
+    channel: Mapped[str] = mapped_column(String(8), nullable=False, default="sms")
+    issue_types: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
+
+    building: Mapped["Building"] = relationship(back_populates="contacts")
+
+
+class Alert(Base):
+    """One SMS or call attempt for a task. The phone number stays on the contact only."""
+
+    __tablename__ = "alerts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
+    building_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("buildings.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    contact_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True
+    )
+    contact_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    channel: Mapped[str] = mapped_column(String(8), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    provider: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    provider_ref: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)

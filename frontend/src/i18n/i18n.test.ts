@@ -25,8 +25,11 @@ describe("translations", () => {
 
   it("has a label for every API enum value", () => {
     const keys = [
-      "issue_blocked_gutter", "issue_filter_cleaning", "issue_leak", "issue_other",
+      "issue_no_water", "issue_blocked_gutter", "issue_filter_cleaning", "issue_leak", "issue_other",
       "status_open", "status_in_progress", "status_done",
+      "channel_sms", "channel_call", "channel_both", "alertHint_sms", "alertHint_call", "alertHint_both",
+      "alertsOff_sms", "alertsOff_call",
+      "alert_sending", "alert_accepted", "alert_failed", "alert_not_configured", "alert_limit_reached",
       "rule_a", "rule_b", "rule_c", "rule_balanced",
       "type_hostel", "type_apartment", "type_school",
     ];
