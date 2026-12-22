@@ -14,9 +14,15 @@
 - **Quotes:** `POST` / `GET /api/buildings/{id}/quotes` with `capacity_l`, `installed_inr`, `footprint_m2` (`null` when omitted), `supplier_note`, `observed_at`.
 - **Tasks:**
   - `POST /api/buildings/{id}/tasks` accepts optional `Idempotency-Key` header.
-  - Fields: `issue_type` (`blocked_gutter | filter_cleaning | leak | other`), `issue`, `assignee`, `due_date`, `status` (`open | in_progress | done`), `note`, `evidence`, `completed_at`, `photo_ref`.
+  - Fields: `issue_type` (`no_water | blocked_gutter | filter_cleaning | leak | other`), `issue`, `assignee`, `due_date`, `status` (`open | in_progress | done`), `note`, `evidence`, `completed_at`, `photo_ref`.
   - `PATCH /api/buildings/{id}/tasks/{tid}` accepts a JSON body (not query params), stamps `evidence: "user-reported completion"` when `done`, and writes an append-only `task_events` row (`GET /api/buildings/{id}/tasks/{tid}/events`).
   - `POST /api/buildings/{id}/tasks/{tid}/photo` accepts `multipart/form-data` (`consent=true`, `file` JPEG/PNG/WebP <= 5 MB), strips EXIF metadata, and stores privately.
+  - Optional `contact_id` on create alerts that contact once the task is saved. A provider failure does not fail the request; read the outcome from `GET /api/buildings/{id}/alerts`.
+- **Contacts and alerts** (all need `X-Building-Token` except `alert-setup`, because contacts hold phone numbers):
+  - `GET` / `POST /api/buildings/{id}/contacts` with `name`, `role`, `phone` (Indian mobile, stored as `+91XXXXXXXXXX`), `channel` (`sms | call | both`), `issue_types`, `consent: true`; `DELETE /api/buildings/{id}/contacts/{cid}`.
+  - `POST /api/buildings/{id}/tasks/{tid}/alerts` with `contact_id` alerts again.
+  - Alert `status`: `sending | accepted | failed | not_configured | limit_reached`. `accepted` means the provider took it, not that it was delivered.
+  - `GET /api/alert-setup` returns the provider name for `sms` and `call`, or `null`.
 - **Records & Meter Volume:**
   - `POST` / `GET /api/buildings/{id}/records` with `evidence_class` (`reported_use | dedicated_meter | utility_meter`), `value_l`, `units: "L"`, `meter_id`, `recorded_date`, `period_start`, `period_end`, `note`.
   - `GET /api/buildings/{id}/meter-volume` computes paired differences per `dedicated_meter` `meter_id`, flags negative diffs as `"meter reset or error"`, and never computes rainwater use from `utility_meter` rows.

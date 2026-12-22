@@ -20,6 +20,12 @@ class Settings:
     database_url: str
     private_photos_dir: str
     max_photo_bytes: int
+    fast2sms_api_key: str
+    twilio_account_sid: str
+    twilio_auth_token: str
+    twilio_from_number: str
+    alert_timeout_s: float
+    max_alerts_per_day: int
 
 
 def get_settings() -> Settings:
@@ -40,4 +46,10 @@ def get_settings() -> Settings:
         database_url=os.getenv("DATABASE_URL", "sqlite:///neeruguard.sqlite3"),
         private_photos_dir=os.getenv("PRIVATE_PHOTOS_DIR", default_photos_dir),
         max_photo_bytes=int(os.getenv("MAX_PHOTO_BYTES", str(5 * 1024 * 1024))),
+        fast2sms_api_key=os.getenv("FAST2SMS_API_KEY", "").strip(),
+        twilio_account_sid=os.getenv("TWILIO_ACCOUNT_SID", "").strip(),
+        twilio_auth_token=os.getenv("TWILIO_AUTH_TOKEN", "").strip(),
+        twilio_from_number=os.getenv("TWILIO_FROM_NUMBER", "").strip(),
+        alert_timeout_s=float(os.getenv("ALERT_TIMEOUT_S", "10.0")),
+        max_alerts_per_day=int(os.getenv("MAX_ALERTS_PER_DAY", "20")),
     )

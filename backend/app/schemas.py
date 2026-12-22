@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime
 from typing import Any, Literal
 
@@ -187,7 +188,8 @@ class CompareResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 BuildingType = Literal["hostel", "apartment", "school"]
-IssueType = Literal["blocked_gutter", "filter_cleaning", "leak", "other"]
+IssueType = Literal["no_water", "blocked_gutter", "filter_cleaning", "leak", "other"]
+AlertChannelChoice = Literal["sms", "call", "both"]
 TaskStatus = Literal["open", "in_progress", "done"]
 EvidenceClass = Literal["reported_use", "dedicated_meter", "utility_meter"]
 
@@ -487,6 +489,7 @@ class TaskCreate(BaseModel):
     assignee: str = Field(..., min_length=1, max_length=120)
     due_date: str
     note: str | None = Field(default=None, max_length=1000)
+    contact_id: str | None = Field(default=None, description="Registered contact to text or call right away")
 
     @field_validator("due_date")
     @classmethod
@@ -558,6 +561,88 @@ class TaskEventResponse(BaseModel):
     evidence: str | None
     actor: str | None
     created_at: datetime
+
+
+def normalize_indian_mobile(value: str) -> str:
+    """Return +91XXXXXXXXXX for the usual ways people write an Indian mobile number."""
+    digits = re.sub(r"[\s().-]", "", value)
+    match = re.fullmatch(r"(?:\+?91|0)?([6-9][0-9]{9})", digits)
+    if match is None:
+        raise ValueError("Enter a 10-digit Indian mobile number")
+    return f"+91{match.group(1)}"
+
+
+class ContactCreate(BaseModel):
+    """Register a person to alert when a fault is reported."""
+
+    name: str = Field(..., min_length=1, max_length=120)
+    role: str = Field(..., min_length=1, max_length=80)
+    phone: str = Field(..., max_length=30)
+    channel: AlertChannelChoice = "sms"
+    issue_types: list[IssueType] = Field(..., min_length=1)
+    consent: Literal[True] = Field(..., description="The person agreed to get fault alerts on this number")
+
+    @field_validator("name", "role")
+    @classmethod
+    def check_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be blank")
+        return value.strip()
+
+    @field_validator("phone")
+    @classmethod
+    def check_phone(cls, value: str) -> str:
+        return normalize_indian_mobile(value)
+
+    @field_validator("issue_types")
+    @classmethod
+    def drop_repeats(cls, value: list[IssueType]) -> list[IssueType]:
+        return list(dict.fromkeys(value))
+
+
+class ContactResponse(BaseModel):
+    """Registered contact (needs the building access code, because it holds a phone number)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    building_id: str
+    name: str
+    role: str
+    phone: str
+    channel: AlertChannelChoice
+    issue_types: list[IssueType]
+    created_at: datetime
+
+
+class AlertCreate(BaseModel):
+    """Alert a contact about an existing task."""
+
+    contact_id: str
+
+
+class AlertResponse(BaseModel):
+    """One SMS or call attempt. 'accepted' means the provider took it, not that it was delivered."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    task_id: str
+    contact_id: str | None
+    contact_name: str
+    channel: Literal["sms", "call"]
+    status: Literal["sending", "accepted", "failed", "not_configured", "limit_reached"]
+    provider: str | None
+    error: str | None
+    message: str
+    created_at: datetime
+
+
+class AlertSetupResponse(BaseModel):
+    """Which provider sends each kind of alert, or null when none is set up."""
+
+    sms: str | None
+    call: str | None
 
 
 class RecordCreate(BaseModel):

@@ -1,19 +1,21 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import PageHeading from "../components/PageHeading";
 import JellyRadio from "../components/JellyRadio/JellyRadio";
-import { api, type IssueType, type Task, type TaskEvent } from "../api/neeruguard";
+import ContactsPanel from "../components/ContactsPanel";
+import { api, type AlertChannel, type AlertSetup, type Contact, type IssueType, type Task, type TaskAlert, type TaskEvent } from "../api/neeruguard";
 import { errorText } from "../lib/errors";
 import { formatDate, formatDateTime } from "../lib/format";
+import { ISSUE_TYPES, contactFor, smsLink } from "../lib/contacts";
 import { addDays, newIdempotencyKey, todayIso } from "../lib/series";
 import type { PageProps } from "../state";
 import type { TaskFilter } from "../types";
 
-const ISSUE_ICONS: Record<IssueType, string> = { blocked_gutter: "⌇", filter_cleaning: "✳", leak: "💧", other: "⌕" };
+const ISSUE_ICONS: Record<IssueType, string> = { no_water: "🚱", blocked_gutter: "⌇", filter_cleaning: "✳", leak: "💧", other: "⌕" };
 
 export default function MaintenancePage({ data, actions }: PageProps) {
   const { copy, building, tasks, token } = data;
   const [filter, setFilter] = useState<TaskFilter>("all");
-  const [issueType, setIssueType] = useState<IssueType>("filter_cleaning");
+  const [issueType, setIssueType] = useState<IssueType>("no_water");
   const [issue, setIssue] = useState("");
   const [assignee, setAssignee] = useState("");
   const [due, setDue] = useState(addDays(todayIso(), 7));
@@ -21,6 +23,35 @@ export default function MaintenancePage({ data, actions }: PageProps) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formStatus, setFormStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [alerts, setAlerts] = useState<TaskAlert[]>([]);
+  const [setup, setSetup] = useState<AlertSetup | null>(null);
+  const [contactsError, setContactsError] = useState("");
+  // null = follow the fault type; "" = the person chose to alert nobody.
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const contact = pickedId === null
+    ? contactFor(contacts, issueType)
+    : contacts.find((c) => c.id === pickedId) ?? null;
+
+  const channelOff = contact && setup
+    ? (["sms", "call"] as AlertChannel[]).find((c) => !setup[c] && (contact.channel === c || contact.channel === "both"))
+    : undefined;
+
+  const refreshAlerts = useCallback(async () => {
+    try {
+      const [people, sent, ready] = await Promise.all([
+        api.listContacts(building.id, token), api.listAlerts(building.id, token), api.alertSetup(),
+      ]);
+      setContacts(people);
+      setAlerts(sent);
+      setSetup(ready);
+      setContactsError("");
+    } catch (error) {
+      setContactsError(errorText(error, copy));
+    }
+  }, [building.id, token, copy]);
+  useEffect(() => { void refreshAlerts(); }, [refreshAlerts]);
+
   // One key per task being written: a double click or a retry after a dropped connection
   // sends the same key, and the server returns the first task instead of a duplicate.
   const idempotencyKey = useRef(newIdempotencyKey());
@@ -34,7 +65,7 @@ export default function MaintenancePage({ data, actions }: PageProps) {
     event.preventDefault();
     const next: Record<string, string> = {};
     if (!issue.trim()) next.issue = copy.requiredTask;
-    if (!assignee.trim()) next.assignee = copy.requiredAssignee;
+    if (!contact && !assignee.trim()) next.assignee = copy.requiredAssignee;
     if (!due) next.due = copy.validationDate;
     setErrors(next);
     if (Object.keys(next).length > 0 || submitting) return;
@@ -42,13 +73,15 @@ export default function MaintenancePage({ data, actions }: PageProps) {
     setFormStatus(null);
     try {
       await api.createTask(building.id, {
-        issue_type: issueType, issue: issue.trim(), assignee: assignee.trim(), due_date: due, note: note.trim() || null,
+        issue_type: issueType, issue: issue.trim(), assignee: contact?.name ?? assignee.trim(), due_date: due,
+        note: note.trim() || null, contact_id: contact?.id ?? null,
       }, token, idempotencyKey.current);
       idempotencyKey.current = newIdempotencyKey();
       setIssue("");
       setNote("");
-      setFormStatus({ kind: "ok", text: copy.taskAdded });
-      await actions.refreshTasks();
+      setPickedId(null);
+      setFormStatus({ kind: "ok", text: contact ? copy.faultReported : copy.taskAdded });
+      await Promise.all([actions.refreshTasks(), refreshAlerts()]);
     } catch (error) {
       setFormStatus({ kind: "error", text: errorText(error, copy) });
     } finally {
@@ -81,22 +114,45 @@ export default function MaintenancePage({ data, actions }: PageProps) {
           <div aria-live="polite" className="task-list">
             {visible.length === 0
               ? <p className="empty-table">{copy.noTasks}</p>
-              : visible.map((task) => <TaskItem actions={actions} data={data} key={task.id} task={task} />)}
+              : visible.map((task) => (
+                <TaskItem
+                  actions={actions}
+                  alerts={alerts.filter((a) => a.task_id === task.id)}
+                  contacts={contacts}
+                  data={data}
+                  key={task.id}
+                  onAlerted={refreshAlerts}
+                  task={task}
+                />
+              ))}
           </div>
         </section>
 
+        <div className="maintenance-side">
         <section className="panel task-form-panel">
           <div className="panel-heading"><div><h2>{copy.addTask}</h2></div></div>
           <form className="field-form" noValidate onSubmit={addTask}>
             <JellyRadio
               label={copy.taskType}
               name="task-type"
-              onChange={(v) => { setIssueType(v); idempotencyKey.current = newIdempotencyKey(); }}
-              options={(["filter_cleaning", "blocked_gutter", "leak", "other"] as IssueType[]).map((v) => ({ value: v, label: copy[`issue_${v}`] }))}
+              onChange={(v) => { setIssueType(v); setPickedId(null); idempotencyKey.current = newIdempotencyKey(); }}
+              options={ISSUE_TYPES.map((v) => ({ value: v, label: copy[`issue_${v}`] }))}
               value={issueType}
             />
             <TextField error={errors.issue} id="task-issue" label={copy.taskTitle} onChange={(v) => { setIssue(v); idempotencyKey.current = newIdempotencyKey(); }} placeholder={copy.taskTitlePlaceholder} value={issue} />
-            <TextField error={errors.assignee} id="task-assignee" label={copy.assignee} onChange={(v) => { setAssignee(v); idempotencyKey.current = newIdempotencyKey(); }} placeholder={copy.assigneePlaceholder} value={assignee} />
+            <label className="field">
+              <span>{copy.whoAlerted}</span>
+              <select onChange={(e) => { setPickedId(e.target.value); idempotencyKey.current = newIdempotencyKey(); }} value={contact?.id ?? ""}>
+                {contacts.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.role})</option>)}
+                <option value="">{copy.nobodyAlerted}</option>
+              </select>
+              {channelOff
+                ? <span className="field-help field-help--warn">{copy[`alertsOff_${channelOff}`]}</span>
+                : contact
+                ? <span className="field-help">{contact.name} {copy[`alertHint_${contact.channel}`]}</span>
+                : pickedId === null && !contactsError && <span className="field-help">{copy.noContactForIssue}</span>}
+            </label>
+            {!contact && <TextField error={errors.assignee} id="task-assignee" label={copy.assignee} onChange={(v) => { setAssignee(v); idempotencyKey.current = newIdempotencyKey(); }} placeholder={copy.assigneePlaceholder} value={assignee} />}
             <label className="field">
               <span>{copy.dueDate}</span>
               <input aria-invalid={Boolean(errors.due)} onChange={(e) => { setDue(e.target.value); idempotencyKey.current = newIdempotencyKey(); }} type="date" value={due} />
@@ -106,10 +162,12 @@ export default function MaintenancePage({ data, actions }: PageProps) {
               <span>{copy.taskNote} <small className="optional">({copy.optional})</small></span>
               <textarea maxLength={1000} onChange={(e) => { setNote(e.target.value); idempotencyKey.current = newIdempotencyKey(); }} rows={2} value={note} />
             </label>
-            <button className="button button--primary" disabled={submitting} type="submit">{submitting ? copy.saving : copy.saveTask}</button>
+            <button className="button button--primary" disabled={submitting} type="submit">{submitting ? copy.saving : contact ? copy.reportAndAlert : copy.saveTask}</button>
             {formStatus && <span aria-live="polite" className={formStatus.kind === "ok" ? "success-message" : "field-error"}>{formStatus.text}</span>}
           </form>
         </section>
+        <ContactsPanel contacts={contacts} data={data} loadError={contactsError} onChanged={refreshAlerts} setup={setup} />
+        </div>
       </div>
     </>
   );
@@ -125,7 +183,9 @@ function TextField({ id, label, value, onChange, placeholder, error }: { id: str
   );
 }
 
-function TaskItem({ task, data, actions }: { task: Task } & PageProps) {
+function TaskItem({ task, data, actions, alerts, contacts, onAlerted }: {
+  task: Task; alerts: TaskAlert[]; contacts: Contact[]; onAlerted: () => Promise<void>;
+} & PageProps) {
   const { copy, locale, building, token } = data;
   const [completing, setCompleting] = useState(false);
   const [note, setNote] = useState("");
@@ -149,6 +209,29 @@ function TaskItem({ task, data, actions }: { task: Task } & PageProps) {
       setCompleting(false);
       await actions.refreshTasks();
       if (events) setEvents(await api.taskEvents(building.id, task.id));
+    } catch (err) {
+      setError(errorText(err, copy));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Try the person alerted last; otherwise whoever handles this kind of fault.
+  const lastAlert = alerts[alerts.length - 1];
+  const contact = contacts.find((c) => c.id === lastAlert?.contact_id) ?? contactFor(contacts, task.issue_type);
+  // Only the latest attempt per channel matters here.
+  const latest = (["sms", "call"] as AlertChannel[])
+    .map((channel) => alerts.filter((a) => a.channel === channel).pop())
+    .filter((a): a is TaskAlert => a !== undefined);
+  const unsent = latest.some((a) => a.status !== "accepted");
+
+  async function alertNow() {
+    if (!contact) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api.sendAlert(building.id, task.id, contact.id, token);
+      await onAlerted();
     } catch (err) {
       setError(errorText(err, copy));
     } finally {
@@ -182,6 +265,26 @@ function TaskItem({ task, data, actions }: { task: Task } & PageProps) {
             {copy.evidence}: {task.evidence === "user-reported completion" ? copy.userReported : task.evidence ?? copy.none}
             {task.photo_ref && <> · {copy.photoStored}</>}
           </p>
+        )}
+
+        {latest.map((a) => (
+          <p className={`task-note task-alert task-alert--${a.status}`} key={a.id}>
+            {copy[`channel_${a.channel}`]} {copy.alertTo} {a.contact_name}: {copy[`alert_${a.status}`]}
+            {a.error && <> ({a.error})</>} · {formatDateTime(a.created_at, locale)}
+          </p>
+        ))}
+        {!done && contact && (
+          <div className="inline-actions">
+            <button className="text-button task-complete" disabled={busy} onClick={alertNow} type="button">
+              {lastAlert ? copy.alertAgain : `${copy.alertSomeone} ${contact.name}`}
+            </button>
+            {unsent && lastAlert && (
+              <>
+                <a className="text-button task-complete" href={smsLink(contact.phone, lastAlert.message)}>{copy.textFromPhone}</a>
+                <a className="text-button task-complete" href={`tel:${contact.phone}`}>{copy.callFromPhone}</a>
+              </>
+            )}
+          </div>
         )}
 
         {!done && completing ? (
