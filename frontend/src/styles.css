@@ -388,6 +388,55 @@ select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .building-facts span { display: grid; font-size: 28px; font-weight: 700; font-variation-settings: "wdth" 80; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .building-facts small { color: #9dbcc7; font-size: 13px; font-weight: 500; font-variation-settings: "wdth" 100; }
 
+/* Building: roof map */
+.building-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.roof-panel, .new-building { display: grid; gap: 16px; }
+.roof-panel .panel-heading, .new-building .panel-heading { margin-bottom: 0; }
+.roof-panel__area { display: grid; flex: none; justify-items: end; text-align: right; }
+.roof-panel__area strong { color: var(--teal); font-size: 40px; font-weight: 700; font-variation-settings: "wdth" 78; font-variant-numeric: tabular-nums; line-height: 1.05; }
+.roof-panel__area small { max-width: 24ch; color: var(--ink-2); font-size: 13px; }
+.roof-panel__area--inline { justify-items: start; text-align: left; }
+.new-building .field-form > .field:first-child { grid-column: auto; }
+.roof-map { display: grid; gap: 12px; min-width: 0; }
+.roof-map__find { display: flex; flex-wrap: wrap; gap: 10px; }
+.roof-map__find input { flex: 1 1 240px; min-width: 0; }
+.roof-map__places { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.roof-map__places .text-button { padding: 6px 0; text-align: left; }
+.roof-map__canvas { z-index: 0; height: 420px; border: 1px solid var(--rule); border-radius: var(--r-md); background: var(--slate); font-family: var(--font); }
+.roof-map__canvas.is-drawing { cursor: crosshair; }
+.roof-map__tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; color: var(--ink-2); font-size: 15px; }
+.roof-shape { fill: var(--navy); fill-opacity: 0.16; stroke: var(--navy); stroke-width: 1.5; }
+.roof-shape.leaflet-interactive:hover { fill-opacity: 0.32; }
+.roof-shape.is-chosen { fill: var(--teal); fill-opacity: 0.6; stroke: var(--teal-dark); stroke-width: 3; }
+.roof-shape.is-drawing { fill: var(--overflow); fill-opacity: 0.4; stroke: var(--amber-ink); stroke-dasharray: 5 4; }
+.roof-corner { fill: #fff; fill-opacity: 1; stroke: var(--amber-ink); stroke-width: 2; }
+.roof-spot { fill: var(--error); fill-opacity: 1; stroke: #fff; stroke-width: 2; }
+.roof-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 20px; margin: 0; padding: 0; border: 0; }
+.roof-list legend { margin-bottom: 8px; padding: 0; font-size: 15px; font-weight: 600; }
+.roof-list small { display: block; color: var(--ink-3); font-size: 13px; }
+
+/* Plan: automatic rainfall and suggested size */
+.rain-facts { display: flex; flex-wrap: wrap; gap: 14px 28px; margin: 16px 0 0; }
+.rain-facts div { display: grid; gap: 2px; }
+.rain-facts dt { color: var(--ink-2); font-size: 14px; }
+.rain-facts dd { margin: 0; font-size: 28px; font-weight: 700; font-variation-settings: "wdth" 78; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.rain-facts span { color: var(--ink-3); font-size: 13px; }
+.rain-years { display: flex; align-items: flex-end; gap: 6px; margin: 16px 0 0; padding: 0; list-style: none; }
+.rain-years li { display: grid; flex: 1; max-width: 32px; justify-items: center; gap: 4px; }
+.rain-years i { width: 100%; border-radius: 3px 3px 0 0; background: var(--teal); }
+.rain-years small { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.estimate { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px 32px; }
+.estimate__answer { display: grid; align-content: start; justify-items: start; gap: 8px; }
+.estimate__size { color: var(--teal); font-size: 56px; font-weight: 700; font-variation-settings: "wdth" 76; font-variant-numeric: tabular-nums; line-height: 1; }
+.estimate .rain-facts { margin: 0 0 14px; }
+.estimate .muted + .muted, .estimate .field-help { margin-top: 8px; }
+@media (max-width: 760px) {
+  .estimate { grid-template-columns: 1fr; }
+  .roof-map__canvas { height: 340px; }
+  .roof-panel .panel-heading { flex-wrap: wrap; }
+  .roof-panel__area { justify-items: start; text-align: left; }
+}
+
 /* ---------- Plan ---------- */
 .plan-controls .jelly-radio { margin-top: 4px; }
 .source-message { display: flex; gap: 10px; margin-top: 16px; padding: 12px 14px; border-radius: var(--r-sm); background: var(--mint); font-size: 15px; }

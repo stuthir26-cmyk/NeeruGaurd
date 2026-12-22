@@ -29,3 +29,6 @@ Thumbs.db
 # Private uploaded photos (pilot)
 private_photos/
 backend/private_photos/
+
+# Cached map lookups
+backend/.site_cache/

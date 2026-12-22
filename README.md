@@ -47,12 +47,20 @@ with the commands above and a Retry button.
 To use a backend somewhere else: `NEERUGUARD_API=http://host:port npm run dev`
 (PowerShell: `$env:NEERUGUARD_API="http://host:port"; npm run dev`).
 
+### Roof area, rainfall and tank size
+
+These load by themselves for the building picked on the **Building** page (needs internet, no API key).
+How it works, its limits and the optional satellite photo background: `docs/site-detection.md`.
+
+After pulling a new version, run `pip install -r requirements.txt`, `python seed.py` (adds new tables, keeps your data)
+and `npm install` again.
+
 ### Access codes
 
 Writes (saving a building, plan, quote, task or record) and reading records need the building's access code
 (`X-Building-Token`). The seeded test building's code `neeruguard-demo-kengeri-hostel-a` is built in, so the demo
-works as is. For a building you create through the API, paste its code on the **Building** page once; the browser
-remembers it.
+works as is. A building added on the **Building** page shows its code once, and this
+browser remembers it. On another device, or for a building made through the API, paste the code on the **Building** page.
 
 ## Alerts by SMS or call
 

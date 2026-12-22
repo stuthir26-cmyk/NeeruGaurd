@@ -20,6 +20,8 @@ class Settings:
     database_url: str
     private_photos_dir: str
     max_photo_bytes: int
+    site_cache_dir: str
+    nominatim_base_url: str
     fast2sms_api_key: str
     twilio_account_sid: str
     twilio_auth_token: str
@@ -46,6 +48,8 @@ def get_settings() -> Settings:
         database_url=os.getenv("DATABASE_URL", "sqlite:///neeruguard.sqlite3"),
         private_photos_dir=os.getenv("PRIVATE_PHOTOS_DIR", default_photos_dir),
         max_photo_bytes=int(os.getenv("MAX_PHOTO_BYTES", str(5 * 1024 * 1024))),
+        site_cache_dir=os.getenv("SITE_CACHE_DIR", str(Path(__file__).resolve().parents[1] / ".site_cache")),
+        nominatim_base_url=os.getenv("NOMINATIM_BASE_URL", "https://nominatim.openstreetmap.org"),
         fast2sms_api_key=os.getenv("FAST2SMS_API_KEY", "").strip(),
         twilio_account_sid=os.getenv("TWILIO_ACCOUNT_SID", "").strip(),
         twilio_auth_token=os.getenv("TWILIO_AUTH_TOKEN", "").strip(),

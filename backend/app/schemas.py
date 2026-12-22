@@ -763,3 +763,148 @@ class PhotoUploadResponse(BaseModel):
     consent_given: bool
     exif_stripped: bool
     created_at: datetime
+
+
+# ---------------------------------------------------------------------------
+# Site schemas: roof outlines, automatic rainfall, tank-size estimate
+# ---------------------------------------------------------------------------
+
+Position = tuple[float, float]  # [lon, lat]
+
+
+class FootprintSchema(BaseModel):
+    """One building outline near the chosen place."""
+
+    id: str
+    dataset: str
+    from_satellite: bool
+    confidence: float | None
+    name: str | None
+    num_floors: int | None
+    area_m2: float
+    distance_m: float
+    polygons: list[list[list[Position]]]
+    release: str
+
+
+class FootprintsResponse(BaseModel):
+    """Outlines near a place, nearest first, and the one that was picked automatically."""
+
+    latitude: float
+    longitude: float
+    attribution: str
+    detected_id: str | None
+    footprints: list[FootprintSchema]
+
+
+class PlaceSchema(BaseModel):
+    """Search result for a place name."""
+
+    name: str
+    latitude: float
+    longitude: float
+
+
+class RoofPart(BaseModel):
+    """One saved piece of a roof."""
+
+    dataset: str
+    source_id: str | None = None
+    release: str | None = None
+    confidence: float | None = None
+    area_m2: float
+    polygons: list[list[list[Position]]]
+
+
+class RoofUpdate(BaseModel):
+    """Choose detected outlines by id, or send outlines drawn on the map."""
+
+    latitude: float = Field(..., ge=-90.0, le=90.0)
+    longitude: float = Field(..., ge=-180.0, le=180.0)
+    footprint_ids: list[str] = Field(default_factory=list, max_length=50)
+    drawn: list[list[Position]] = Field(default_factory=list, max_length=20)
+    locality: str | None = Field(default=None, min_length=1, max_length=200)
+    updated_by: str = Field(default="building_manager", min_length=1, max_length=120)
+
+    @field_validator("drawn")
+    @classmethod
+    def check_drawn(cls, value: list[list[Position]]) -> list[list[Position]]:
+        for ring in value:
+            if not 3 <= len(ring) <= 200:
+                raise ValueError("a drawn outline needs 3 to 200 corners")
+            if any(not (-180 <= lon <= 180 and -90 <= lat <= 90) for lon, lat in ring):
+                raise ValueError("a drawn corner is outside the map")
+        return value
+
+    @model_validator(mode="after")
+    def check_any(self) -> "RoofUpdate":
+        if not self.footprint_ids and not self.drawn:
+            raise ValueError("choose or draw at least one roof outline")
+        return self
+
+
+class RoofOutlineResponse(BaseModel):
+    """The outline behind a building's current roof area; null when never detected."""
+
+    area_m2: float
+    parts: list[RoofPart]
+    created_at: datetime
+
+
+class YearTotalSchema(BaseModel):
+    """Rainfall total for one complete year."""
+
+    year: int
+    rainfall_mm: float
+
+
+class CurrentRainSchema(BaseModel):
+    """This year so far, compared with the same dates in the earlier years."""
+
+    as_of: str
+    year_to_date_mm: float
+    usual_to_date_mm: float
+    last_30_days_mm: float
+
+
+class SiteRainfallResponse(BaseModel):
+    """Automatic rainfall for a place."""
+
+    average_year_mm: float
+    years: list[YearTotalSchema]
+    current: CurrentRainSchema | None
+    latest_year: RainfallSeriesResponse
+
+
+class SizingRequest(BaseModel):
+    """Inputs for the automatic tank-size estimate."""
+
+    latitude: float = Field(..., ge=-90.0, le=90.0)
+    longitude: float = Field(..., ge=-180.0, le=180.0)
+    roof_m2: float = Field(..., gt=0.0)
+    factor: float = Field(..., ge=0.0, le=1.0)
+    demand_l_day: float = Field(..., ge=0.0)
+    existing_tank_l: float = Field(..., ge=0.0)
+
+
+class SizeResultSchema(BaseModel):
+    """Average yearly outcome for one tank size."""
+
+    capacity_l: float
+    used_l_year: float
+    overflow_l_year: float
+    covered_days_year: float
+    turns_per_year: float
+
+
+class SizingResponse(BaseModel):
+    """Suggested total storage with the years and figures behind it."""
+
+    recommended_l: float
+    extra_needed_l: float
+    captured_l_year: float
+    demand_l_year: float
+    min_turns_per_year: float
+    first_year: int
+    last_year: int
+    options: list[SizeResultSchema]

@@ -102,6 +102,20 @@ class BuildingVersion(Base):
     building: Mapped["Building"] = relationship(back_populates="versions")
 
 
+class RoofOutline(Base):
+    """Roof outline behind a building's roof area, with where it came from."""
+
+    __tablename__ = "roof_outlines"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
+    building_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("buildings.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    area_m2: Mapped[float] = mapped_column(Float, nullable=False)
+    parts_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
+
+
 class Quote(Base):
     """Supplier tank quotation linked to a building."""
 

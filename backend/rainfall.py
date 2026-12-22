@@ -182,6 +182,87 @@ def fetch_open_meteo_year(
     )
 
 
+@dataclass(frozen=True)
+class SiteRainfall:
+    """Several complete years of daily rainfall plus the current year so far."""
+
+    latitude: float
+    longitude: float
+    fetched_at: str
+    history: list[RainDay]  # complete calendar years only
+    current: list[RainDay]  # 1 Jan of this year up to the latest published day
+
+
+def fetch_site_rainfall(
+    *,
+    lat: float,
+    lon: float,
+    years: int = 10,
+    base_url: str = "https://archive-api.open-meteo.com/v1/archive",
+    timeout_s: float = 20.0,
+    tz_name: str = "Asia/Kolkata",
+    today: date | None = None,
+) -> SiteRainfall:
+    """Fetch the last ``years`` complete years and this year so far in one ERA5 request.
+
+    ERA5 is published about five days late, so the newest days come back empty. Those
+    trailing days are dropped; an empty day anywhere else is an error, never filled.
+    """
+    _, last_year = allowed_year_range(tz_name=tz_name, today=today)
+    first_year = last_year - years  # one spare, for early January (see below)
+    end = today or datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+    params = urllib.parse.urlencode(
+        {
+            "latitude": lat,
+            "longitude": lon,
+            "start_date": f"{first_year}-01-01",
+            "end_date": end.isoformat(),
+            "daily": "precipitation_sum",
+            "timezone": tz_name,
+            "models": "era5",
+        }
+    )
+    req = urllib.request.Request(
+        f"{base_url}?{params}", headers={"Accept": "application/json", "User-Agent": "NeeruGuard/0.1.0"}
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise RainfallUpstreamError(f"Failed to fetch Open-Meteo rainfall: {exc}") from exc
+
+    daily = payload.get("daily") if isinstance(payload, dict) else None
+    times = daily.get("time") if isinstance(daily, dict) else None
+    precip = daily.get("precipitation_sum") if isinstance(daily, dict) else None
+    if not isinstance(times, list) or not isinstance(precip, list) or len(times) != len(precip):
+        raise RainfallUpstreamError("Open-Meteo response has malformed 'time' or 'precipitation_sum' arrays")
+
+    values = list(zip(times, precip))
+    while values and values[-1][1] is None:
+        values.pop()
+    days: list[RainDay] = []
+    expected = date(first_year, 1, 1)
+    for day, val in values:
+        if day != expected.isoformat() or not isinstance(val, (int, float)) or not math.isfinite(val) or val < 0:
+            raise RainfallUpstreamError(f"Open-Meteo returned invalid or missing rainfall around {expected.isoformat()}")
+        days.append(RainDay(date=day, rainfall_mm=float(val)))
+        expected += timedelta(days=1)
+
+    # `expected` is now the first day without data. In early January last year may still
+    # be waiting for its final days, so the split follows the data, not the calendar.
+    split = f"{expected.year}-01-01"
+    history = [d for d in days if f"{expected.year - years}-01-01" <= d.date < split]
+    if not history:
+        raise RainfallUpstreamError("Open-Meteo returned no complete year of rainfall")
+    return SiteRainfall(
+        latitude=lat,
+        longitude=lon,
+        fetched_at=datetime.now(timezone.utc).isoformat(),
+        history=history,
+        current=[d for d in days if d.date >= split],
+    )
+
+
 def parse_rainfall_csv(raw_bytes: bytes, *, max_bytes: int = 1024 * 1024) -> RainfallSeries:
     """Parse and validate a `date,rainfall_mm` CSV, collecting every row error."""
     if len(raw_bytes) > max_bytes:

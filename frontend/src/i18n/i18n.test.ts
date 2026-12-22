@@ -9,7 +9,7 @@ describe("translations", () => {
   });
 
   it("every copy key used in the pages exists", () => {
-    const dirs = ["../pages", "../components", "../components/BranchedMenu", ".."];
+    const dirs = ["../pages", "../components", "../components/BranchedMenu", "../components/RoofMap", ".."];
     const used = new Set<string>();
     for (const dir of dirs) {
       const url = new URL(`${dir}/`, import.meta.url);
@@ -32,6 +32,7 @@ describe("translations", () => {
       "alert_sending", "alert_accepted", "alert_failed", "alert_not_configured", "alert_limit_reached",
       "rule_a", "rule_b", "rule_c", "rule_balanced",
       "type_hostel", "type_apartment", "type_school",
+      "roofFromSatellite", "roofFromMappers", "roofFromDrawing",
     ];
     for (const key of keys) {
       expect(en[key], key).toBeTruthy();

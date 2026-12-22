@@ -1,8 +1,8 @@
 import type {
-  Building, BuildingSummary, MeterVolume, Plan, Quote, RainfallSeries, Task, WaterRecord,
+  Building, BuildingSummary, MeterVolume, Plan, Quote, RainfallSeries, SiteRainfall, Task, WaterRecord,
 } from "./api/neeruguard";
 import type { Replay } from "./lib/replay";
-import type { Copy, Locale, PageId, RainSource } from "./types";
+import type { Copy, Locale, PageId } from "./types";
 
 /** Everything the pages read, loaded from the API by App. */
 export interface AppData {
@@ -12,7 +12,8 @@ export interface AppData {
   buildings: BuildingSummary[];
   token: string | null;
   series: RainfallSeries | null;
-  rainSource: RainSource;
+  /** Automatic rainfall for the building's location; null when it could not be loaded. */
+  siteRain: SiteRainfall | null;
   rainBusy: boolean;
   rainError: string;
   /** Existing tank replayed on the loaded rainfall (client engine, parity-tested with the server). */
@@ -31,10 +32,9 @@ export interface AppActions {
   selectBuilding: (id: string) => void;
   setBuilding: (building: Building) => void;
   saveToken: (token: string) => void;
-  setRainSource: (source: RainSource) => void;
-  loadSample: () => Promise<void>;
-  uploadCsv: (file: File) => Promise<void>;
-  loadYear: (year: number) => Promise<void>;
+  /** Show a building that was just created and remember its access code. */
+  addBuilding: (id: string, token: string) => void;
+  reloadRain: () => Promise<void>;
   refreshQuotes: () => Promise<void>;
   refreshPlans: () => Promise<void>;
   refreshTasks: () => Promise<void>;
