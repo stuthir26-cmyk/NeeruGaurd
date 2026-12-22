@@ -310,7 +310,8 @@ export const api = {
 
   footprints: (lat: number, lon: number) =>
     requestJson<{ detected_id: string | null; footprints: Footprint[] }>(`/api/site/footprints?lat=${lat}&lon=${lon}`),
-  searchPlaces: (query: string) => requestJson<Place[]>(`/api/site/places?q=${encodeURIComponent(query)}`),
+  searchPlaces: (query: string, lat: number, lon: number) =>
+    requestJson<Place[]>(`/api/site/places?q=${encodeURIComponent(query)}&lat=${lat}&lon=${lon}`),
   siteRainfall: (lat: number, lon: number) => requestJson<SiteRainfall>(`/api/site/rainfall?lat=${lat}&lon=${lon}`),
   sizing: (body: {
     latitude: number; longitude: number; roof_m2: number; factor: number; demand_l_day: number; existing_tank_l: number;

@@ -31,3 +31,12 @@ export function outlineSourceKey(dataset: string): "roofFromSatellite" | "roofFr
   if (dataset === "drawn_on_map") return "roofFromDrawing";
   return dataset === "Google Open Buildings" || dataset === "Microsoft ML Buildings" ? "roofFromSatellite" : "roofFromMappers";
 }
+
+/** Reads "12.9237, 77.4987", the form Google Maps copies, so a place can be pasted. */
+export function parseCoordinates(text: string): { latitude: number; longitude: number } | null {
+  const match = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(text);
+  if (!match) return null;
+  const latitude = Number(match[1]);
+  const longitude = Number(match[2]);
+  return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
+}

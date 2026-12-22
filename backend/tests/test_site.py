@@ -254,7 +254,8 @@ def test_no_tank_is_suggested_without_demand() -> None:
 def test_place_search_is_cached(client: TestClient) -> None:
     rows = [{"display_name": "RV College of Engineering", "lat": "12.92", "lon": "77.50"}]
     with answer(rows) as call:
-        first = client.get("/api/site/places", params={"q": "RV College"}).json()
-        client.get("/api/site/places", params={"q": "rv  college"})
+        first = client.get("/api/site/places", params={"q": "RV College", "lat": LAT, "lon": LON}).json()
+        client.get("/api/site/places", params={"q": "rv  college", "lat": LAT, "lon": LON})
+    assert "viewbox=77.00%2C13.42%2C78.00%2C12.42" in call.call_args.args[0].full_url
     assert first == [{"name": "RV College of Engineering", "latitude": 12.92, "longitude": 77.5}]
     assert call.call_count == 1

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { outlineSourceKey, ringAreaM2, type Position } from "./roof";
+import { outlineSourceKey, parseCoordinates, ringAreaM2, type Position } from "./roof";
 
 describe("roof outline", () => {
   // 0.0001 degrees at 12.92 N is 10.85 m east by 11.06 m north
@@ -18,5 +18,11 @@ describe("roof outline", () => {
     expect(outlineSourceKey("Google Open Buildings")).toBe("roofFromSatellite");
     expect(outlineSourceKey("OpenStreetMap")).toBe("roofFromMappers");
     expect(outlineSourceKey("drawn_on_map")).toBe("roofFromDrawing");
+  });
+
+  it("reads pasted coordinates but leaves names alone", () => {
+    expect(parseCoordinates("12.9237, 77.4987")).toEqual({ latitude: 12.9237, longitude: 77.4987 });
+    expect(parseCoordinates("95, 77")).toBeNull();
+    expect(parseCoordinates("RV College")).toBeNull();
   });
 });

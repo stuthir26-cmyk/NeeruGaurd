@@ -49,7 +49,7 @@ This option has not been tried with a real key yet.
 ## API
 
 - `GET /api/site/footprints?lat=&lon=` outlines within 200 m and the detected one
-- `GET /api/site/places?q=` place search
+- `GET /api/site/places?q=&lat=&lon=` place search
 - `GET /api/site/rainfall?lat=&lon=` yearly totals, this year so far, latest full year by day
 - `POST /api/site/sizing` suggested size and the figures for every size
 - `GET` and `PUT /api/buildings/{id}/roof` the saved outline; the server measures the area itself

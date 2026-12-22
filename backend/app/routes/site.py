@@ -101,15 +101,25 @@ def get_footprints(
 
 
 @router.get("/site/places", response_model=list[PlaceSchema])
-def search_places(q: str = Query(..., min_length=3, max_length=200)) -> list[PlaceSchema]:
-    """Find a place by name with OpenStreetMap Nominatim (at most one call a second)."""
+def search_places(
+    q: str = Query(..., min_length=3, max_length=200),
+    lat: float = Query(..., ge=-90.0, le=90.0),
+    lon: float = Query(..., ge=-180.0, le=180.0),
+) -> list[PlaceSchema]:
+    """Find a place by name with OpenStreetMap Nominatim (at most one call a second).
+
+    Results near ``lat``/``lon`` come first; places elsewhere in India are still found.
+    """
     global _last_place_call
-    key = " ".join(q.lower().split())
+    key = f"{' '.join(q.lower().split())}|{lat:.1f}|{lon:.1f}"
     with _place_lock:
         if key in _place_cache:
             return _place_cache[key]
         time.sleep(max(0.0, 1.0 - (time.monotonic() - _last_place_call)))
-        params = urllib.parse.urlencode({"q": q, "format": "jsonv2", "limit": 5, "countrycodes": "in"})
+        params = urllib.parse.urlencode({
+            "q": q, "format": "jsonv2", "limit": 5, "countrycodes": "in",
+            "viewbox": f"{lon - 0.5:.2f},{lat + 0.5:.2f},{lon + 0.5:.2f},{lat - 0.5:.2f}",
+        })
         req = urllib.request.Request(
             f"{get_settings().nominatim_base_url}/search?{params}", headers={"User-Agent": "NeeruGuard/0.1.0"}
         )

@@ -187,7 +187,7 @@ const en: Copy = {
   sourceSample: "Sample year (test data)",
   roofTitle: "Roof area from the map",
   roofIntro: "Find the building. Its roof outline, detected from satellite images or drawn by OpenStreetMap mappers, is measured for you.",
-  roofSearch: "Search for a college, building or area",
+  roofSearch: "Search a place, or paste coordinates from a map",
   roofSearchGo: "Search",
   roofLocate: "Use my location",
   roofNoPlace: "No place found. Try another name or tap the map.",

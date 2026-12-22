@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 import { api, type Footprint, type Place, type RoofPart } from "../../api/neeruguard";
 import { errorText } from "../../lib/errors";
 import { formatNumber } from "../../lib/format";
-import { outlineSourceKey, ringAreaM2, type Position, type RoofChoice } from "../../lib/roof";
+import { outlineSourceKey, parseCoordinates, ringAreaM2, type Position, type RoofChoice } from "../../lib/roof";
 import type { Copy, Locale } from "../../types";
 
 // A satellite photo background needs a map provider key, so it is optional.
@@ -139,10 +139,12 @@ export default function RoofMap({ copy, locale, start, saved, onChoice }: Props)
   async function search(event: FormEvent) {
     event.preventDefault();
     if (query.trim().length < 3) return;
+    const pasted = parseCoordinates(query);
+    if (pasted) { detect(pasted.latitude, pasted.longitude, null); return; }
     setBusy(true);
     setMessage("");
     try {
-      setPlaces(await api.searchPlaces(query.trim()));
+      setPlaces(await api.searchPlaces(query.trim(), start.latitude, start.longitude));
     } catch (error) {
       setMessage(errorText(error, copy));
     } finally {
