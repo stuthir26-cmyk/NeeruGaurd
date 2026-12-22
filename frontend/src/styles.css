@@ -674,6 +674,17 @@ tfoot th, tfoot td { border-bottom: 0; }
 
 /* Maintenance additions */
 .task-note--evidence { color: var(--teal-dark); }
+.task-alert--accepted { color: var(--teal-dark); }
+.task-alert--failed, .task-alert--not_configured, .task-alert--limit_reached { color: var(--amber-ink); }
+.maintenance-side { display: grid; min-width: 0; gap: 24px; }
+.contacts-panel { display: grid; gap: 14px; justify-items: start; }
+.contacts-panel .panel-heading { margin-bottom: 0; }
+.contacts-panel .field-form { width: 100%; }
+.contact-list { display: grid; width: 100%; margin: 0; padding: 0; list-style: none; }
+.contact-list li { display: grid; gap: 2px; padding: 12px 0; border-top: 1px solid var(--rule); }
+.contact-list small { color: var(--ink-3); font-size: 14px; font-weight: 500; }
+.contact-issues { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+.contact-issues legend { margin-bottom: 8px; padding: 0; font-size: 15px; font-weight: 600; }
 .task-history-toggle { min-height: 28px; font-size: 14px; }
 .task-history { display: grid; gap: 6px; margin: 4px 0 0; padding: 10px 14px; border-radius: var(--r-sm); background: var(--slate); list-style: none; font-size: 14px; }
 .task-history li { display: flex; flex-wrap: wrap; gap: 4px 12px; }

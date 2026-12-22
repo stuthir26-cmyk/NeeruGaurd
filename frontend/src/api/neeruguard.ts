@@ -4,7 +4,7 @@ import type { Polygon, RoofChoice } from "../lib/roof";
 import { requestBlob, requestJson } from "./client";
 
 export type BuildingType = "hostel" | "apartment" | "school";
-export type IssueType = "blocked_gutter" | "filter_cleaning" | "leak" | "other";
+export type IssueType = "no_water" | "blocked_gutter" | "filter_cleaning" | "leak" | "other";
 export type TaskStatus = "open" | "in_progress" | "done";
 export type EvidenceClass = "reported_use" | "dedicated_meter" | "utility_meter";
 
@@ -225,7 +225,46 @@ export interface TaskCreate {
   assignee: string;
   due_date: string;
   note?: string | null;
+  contact_id?: string | null;
 }
+
+export type AlertChannel = "sms" | "call";
+
+export interface Contact {
+  id: string;
+  building_id: string;
+  name: string;
+  role: string;
+  phone: string;
+  channel: AlertChannel | "both";
+  issue_types: IssueType[];
+  created_at: string;
+}
+
+export interface ContactCreate {
+  name: string;
+  role: string;
+  phone: string;
+  channel: Contact["channel"];
+  issue_types: IssueType[];
+  consent: boolean;
+}
+
+export interface TaskAlert {
+  id: string;
+  task_id: string;
+  contact_id: string | null;
+  contact_name: string;
+  channel: AlertChannel;
+  /** "accepted" means the SMS or call service took it, not that it was delivered. */
+  status: "sending" | "accepted" | "failed" | "not_configured" | "limit_reached";
+  provider: string | null;
+  error: string | null;
+  message: string;
+  created_at: string;
+}
+
+export type AlertSetup = Record<AlertChannel, string | null>;
 
 export interface TaskPatch {
   status?: TaskStatus;
@@ -353,6 +392,19 @@ export const api = {
     }),
   patchTask: (id: string, taskId: string, patch: TaskPatch, token: string | null) =>
     requestJson<Task>(`${b(id)}/tasks/${encodeURIComponent(taskId)}`, { method: "PATCH", body: patch, token }),
+  alertSetup: () => requestJson<AlertSetup>("/api/alert-setup"),
+  listContacts: (id: string, token: string | null) => requestJson<Contact[]>(`${b(id)}/contacts`, { token }),
+  createContact: (id: string, contact: ContactCreate, token: string | null) =>
+    requestJson<Contact>(`${b(id)}/contacts`, { method: "POST", body: contact, token }),
+  deleteContact: (id: string, contactId: string, token: string | null) =>
+    requestBlob(`${b(id)}/contacts/${encodeURIComponent(contactId)}`, { method: "DELETE", token }),
+  listAlerts: (id: string, token: string | null) => requestJson<TaskAlert[]>(`${b(id)}/alerts`, { token }),
+  sendAlert: (id: string, taskId: string, contactId: string, token: string | null) =>
+    requestJson<TaskAlert[]>(`${b(id)}/tasks/${encodeURIComponent(taskId)}/alerts`, {
+      method: "POST",
+      body: { contact_id: contactId },
+      token,
+    }),
   taskEvents: (id: string, taskId: string) =>
     requestJson<TaskEvent[]>(`${b(id)}/tasks/${encodeURIComponent(taskId)}/events`),
   uploadTaskPhoto: (id: string, taskId: string, file: File, token: string | null) => {

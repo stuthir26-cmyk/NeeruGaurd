@@ -1,7 +1,7 @@
 """add roof_outlines
 
 Revision ID: c3a7f1e2b604
-Revises: 94d1d1dd57a5
+Revises: 930b070601af
 Create Date: 2026-12-22 10:30:00
 
 """
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 
 
 revision: str = "c3a7f1e2b604"
-down_revision: Union[str, Sequence[str], None] = "94d1d1dd57a5"
+down_revision: Union[str, Sequence[str], None] = "930b070601af"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

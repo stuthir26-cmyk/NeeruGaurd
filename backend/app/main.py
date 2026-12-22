@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import get_settings
+from app.db import Base, get_engine
+from app.routes.alerts import router as alerts_router
 from app.routes.buildings import router as buildings_router
 from app.routes.export import router as export_router
 from app.routes.photos import router as photos_router
@@ -20,6 +25,14 @@ from app.routes.site import router as site_router
 from app.routes.tasks import router as tasks_router
 
 
+@asynccontextmanager
+async def lifespan(_application: FastAPI) -> AsyncIterator[None]:
+    """Add tables that a local SQLite file made by an older version does not have yet."""
+    if get_settings().database_url.startswith("sqlite"):
+        Base.metadata.create_all(bind=get_engine())
+    yield
+
+
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     settings = get_settings()
@@ -27,6 +40,7 @@ def create_app() -> FastAPI:
         title="NeeruGuard API",
         version="0.2.0",
         description="Rainwater planning, maintenance accountability, and evidence-labelled use records.",
+        lifespan=lifespan,
     )
     application.add_middleware(
         CORSMiddleware,
@@ -57,6 +71,7 @@ def create_app() -> FastAPI:
     application.include_router(quotes_router)
     application.include_router(plans_router)
     application.include_router(tasks_router)
+    application.include_router(alerts_router)
     application.include_router(photos_router)
     application.include_router(records_router)
     application.include_router(export_router)

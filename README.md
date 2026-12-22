@@ -62,6 +62,30 @@ Writes (saving a building, plan, quote, task or record) and reading records need
 works as is. A building added on the **Building** page shows its code once, and this
 browser remembers it. On another device, or for a building made through the API, paste the code on the **Building** page.
 
+## Alerts by SMS or call
+
+On the **Maintenance** page, add a plumber or other worker under **People to alert** with their mobile number and the
+faults they handle. When someone reports a matching fault, the server texts or calls that number straight away. The
+worker needs no app. Without a service set up, the fault is still saved and the page offers **Text from my phone** and
+**Call from my phone** instead.
+
+To send automatically, copy `backend/.env.example` to `backend/.env`, fill in one service, and start the backend with:
+
+```sh
+uvicorn app.main:app --reload --port 8000 --env-file .env
+```
+
+| Service | Sends | What you need |
+| --- | --- | --- |
+| [Fast2SMS](https://www.fast2sms.com/quick-sms-without-dlt) Quick SMS | SMS | An account, one recharge of ₹100 or more, and the Dev API key. About ₹7 per SMS. No DLT registration, but Fast2SMS may review a message before releasing it, and it comes from a random number. |
+| [Twilio](https://www.twilio.com/docs/usage/trials) | Calls, and SMS if Fast2SMS is not set | Account SID, auth token and a Twilio number. Trial accounts reach only numbers you verify and cannot send custom SMS text. |
+
+Prices and rules were checked on 22 December 2026. Sending from your own sender name at the cheaper domestic rate needs
+DLT registration of the college or organisation.
+
+"Handed to the network" on a task means the service accepted the alert. It does not prove the phone received it.
+Each building can send 20 alerts in 24 hours (`MAX_ALERTS_PER_DAY`). Keys stay in `backend/.env`, which git ignores.
+
 ## Tests
 
 ```sh
