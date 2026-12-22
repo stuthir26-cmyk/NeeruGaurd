@@ -16,6 +16,7 @@ from app.routes.quotes import router as quotes_router
 from app.routes.rainfall import router as rainfall_router
 from app.routes.records import router as records_router
 from app.routes.simulate import router as simulate_router
+from app.routes.site import router as site_router
 from app.routes.tasks import router as tasks_router
 
 
@@ -59,6 +60,7 @@ def create_app() -> FastAPI:
     application.include_router(photos_router)
     application.include_router(records_router)
     application.include_router(export_router)
+    application.include_router(site_router)
 
     @application.get("/api/health", tags=["health"])
     def health() -> dict[str, str]:

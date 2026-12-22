@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from "react";
+import NewBuilding from "../components/NewBuilding";
 import PageHeading from "../components/PageHeading";
+import RoofPanel from "../components/RoofPanel";
 import { api, type BuildingPatch } from "../api/neeruguard";
 import { errorText } from "../lib/errors";
 import { formatNumber } from "../lib/format";
 import type { PageProps } from "../state";
 
-type NumericKey = "roof_m2" | "factor" | "existing_tank_l" | "demand_l_day";
+type NumericKey = "factor" | "existing_tank_l" | "demand_l_day";
 
 export default function BuildingPage({ data, actions }: PageProps) {
   const { copy, locale, building, buildings, token } = data;
   const [form, setForm] = useState<Record<NumericKey, string>>({
-    roof_m2: String(building.roof_m2),
     factor: String(building.factor),
     existing_tank_l: String(building.existing_tank_l),
     demand_l_day: String(building.demand_l_day),
@@ -20,6 +21,7 @@ export default function BuildingPage({ data, actions }: PageProps) {
   const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [tokenDraft, setTokenDraft] = useState("");
+  const [adding, setAdding] = useState(false);
 
   function update(key: NumericKey, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -30,7 +32,6 @@ export default function BuildingPage({ data, actions }: PageProps) {
     event.preventDefault();
     const num = (key: NumericKey) => (form[key].trim() === "" ? NaN : Number(form[key]));
     const nextErrors: Record<string, string> = {};
-    if (!(num("roof_m2") > 0)) nextErrors.roof_m2 = copy.validationRequired;
     if (!(num("existing_tank_l") >= 0)) nextErrors.existing_tank_l = copy.validationNonNegative;
     if (!(num("demand_l_day") >= 0)) nextErrors.demand_l_day = copy.validationNonNegative;
     const factor = num("factor");
@@ -39,7 +40,6 @@ export default function BuildingPage({ data, actions }: PageProps) {
     if (Object.keys(nextErrors).length > 0) return;
 
     const patch: BuildingPatch = {};
-    if (num("roof_m2") !== building.roof_m2) patch.roof_m2 = num("roof_m2");
     if (factor !== building.factor) patch.factor = factor;
     if (num("existing_tank_l") !== building.existing_tank_l) patch.existing_tank_l = num("existing_tank_l");
     if (num("demand_l_day") !== building.demand_l_day) patch.demand_l_day = num("demand_l_day");
@@ -61,7 +61,6 @@ export default function BuildingPage({ data, actions }: PageProps) {
   }
 
   const fields: { key: NumericKey; label: string; unit: string; step: string }[] = [
-    { key: "roof_m2", label: copy.roofArea, unit: "m²", step: "1" },
     { key: "factor", label: copy.collectionFactor, unit: "0–1", step: "0.01" },
     { key: "existing_tank_l", label: copy.tankCapacity, unit: "L", step: "100" },
     { key: "demand_l_day", label: copy.dailyDemand, unit: copy.litresPerDay, step: "50" },
@@ -71,6 +70,7 @@ export default function BuildingPage({ data, actions }: PageProps) {
     <>
       <PageHeading
         action={
+          <div className="building-actions">
           <label className="building-switcher">
             <span>{copy.switchBuilding}</span>
             <select onChange={(event) => actions.selectBuilding(event.target.value)} value={building.id}>
@@ -79,10 +79,13 @@ export default function BuildingPage({ data, actions }: PageProps) {
               ))}
             </select>
           </label>
+          {!adding && <button className="button button--quiet" onClick={() => setAdding(true)} type="button">{copy.newBuilding}</button>}
+          </div>
         }
         description={copy.buildingIntro}
         title={copy.buildingDetails}
       />
+      {adding ? <NewBuilding actions={actions} data={data} onClose={() => setAdding(false)} /> : <RoofPanel actions={actions} data={data} />}
       <div className="content-grid content-grid--building">
         <section className="panel form-panel">
           <div className="panel-heading">

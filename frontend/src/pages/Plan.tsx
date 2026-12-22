@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import PageHeading from "../components/PageHeading";
-import JellyRadio from "../components/JellyRadio/JellyRadio";
-import RainProvenance from "../components/RainProvenance";
+import AutoRain from "../components/AutoRain";
+import TankEstimate from "../components/TankEstimate";
 import { api, type CompareResponse, type ComparedOption, type Recommendation } from "../api/neeruguard";
 import { errorText } from "../lib/errors";
 import { formatDateTime, formatLitres, formatMonth, formatNumber, formatPercent, formatRupees } from "../lib/format";
@@ -13,18 +13,16 @@ import type { Copy, Locale } from "../types";
 const TANK_MIN = 0;
 const TANK_STEP = 250;
 
-function daysInYear(isoDate: string): number {
-  const y = Number(isoDate.slice(0, 4));
-  return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365;
-}
-
 export default function PlanPage({ data, actions }: PageProps) {
-  const { copy, locale, building, series, quotes, plans, token, rainSource, rainBusy, rainError } = data;
+  const { copy, locale, building, series, siteRain, quotes, plans, token } = data;
   const existing = building.existing_tank_l;
   const activePlan = plans.find((p) => p.is_active) ?? null;
   const [tankL, setTankL] = useState(activePlan?.capacity_l ?? existing);
   const [typed, setTyped] = useState(String(tankL));
-  const tankMax = sliderMax(existing, quotes.map((q) => q.capacity_l));
+  // The scale grows to fit a large suggested size and never shrinks under the user's hand.
+  const reach = useRef(0);
+  reach.current = Math.max(reach.current, tankL);
+  const tankMax = Math.max(reach.current, sliderMax(existing, quotes.map((q) => q.capacity_l)));
 
   useEffect(() => setTyped(String(tankL)), [tankL]);
   // Plans arrive after the page opens: start from the saved plan until the user moves the slider.
@@ -33,14 +31,6 @@ export default function PlanPage({ data, actions }: PageProps) {
     if (activePlan && !touched.current) setTankL(activePlan.capacity_l);
   }, [activePlan?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const chooseTank = (v: number) => { touched.current = true; setTankL(v); };
-
-  // ----- rainfall source -----
-  const [years, setYears] = useState<{ min_year: number; max_year: number } | null>(null);
-  const [year, setYear] = useState<number | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    api.rainfallYears().then((r) => { setYears(r); setYear(r.max_year); }).catch(() => undefined);
-  }, []);
 
   // ----- client replay for the slider (same engine as the server, parity-tested) -----
   const rain = series?.days ?? [];
@@ -138,75 +128,9 @@ export default function PlanPage({ data, actions }: PageProps) {
     <>
       <PageHeading description={copy.planIntro} title={copy.planTitle} />
 
-      {/* Step 2: rainfall */}
-      <section className="panel source-panel" aria-labelledby="rain-data-title">
-        <div className="source-panel__pick">
-          <h2 id="rain-data-title">{copy.rainfallData}</h2>
-          <p className="muted">{building.name} · {formatLitres(building.demand_l_day, locale)} {copy.perDay}</p>
-          <JellyRadio
-            label={copy.source}
-            name="rain-source"
-            onChange={actions.setRainSource}
-            options={[
-              { value: "historical", label: copy.historicalYear },
-              { value: "csv", label: copy.measuredCsv },
-            ]}
-            value={rainSource}
-          />
-          {rainSource === "historical" ? (
-            <div className="source-actions">
-              <label className="field field--inline">
-                <span>{copy.year}</span>
-                <select disabled={!years} onChange={(e) => setYear(Number(e.target.value))} value={year ?? ""}>
-                  {years && Array.from({ length: years.max_year - years.min_year + 1 }, (_, i) => years.max_year - i).map((y) => (
-                    <option key={y} value={y}>{y}</option>
-                  ))}
-                </select>
-              </label>
-              <button className="button button--primary button--small" disabled={!year || rainBusy} onClick={() => year && actions.loadYear(year)} type="button">
-                {copy.loadYear}
-              </button>
-              <p className="field-help">{copy.historicalHint}</p>
-            </div>
-          ) : (
-            <div className="source-actions">
-              <button className="button button--primary button--small" disabled={rainBusy} onClick={() => actions.loadSample()} type="button">{copy.useSample}</button>
-              <button className="button button--quiet button--small" disabled={rainBusy} onClick={() => fileInput.current?.click()} type="button">{copy.uploadCsv}</button>
-              <input
-                accept=".csv,text/csv"
-                className="sr-only"
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) actions.uploadCsv(f); e.target.value = ""; }}
-                ref={fileInput}
-                tabIndex={-1}
-                type="file"
-              />
-              <p className="field-help">{copy.csvHint}</p>
-            </div>
-          )}
-        </div>
-        <div className={`source-panel__coverage${series?.complete_year ? " source-panel__coverage--ok" : ""}`} role="status" aria-live="polite">
-          {rainBusy ? (
-            <p>{copy.loadingRain}</p>
-          ) : series ? (
-            <>
-              <p className="source-panel__days">
-                <strong>{formatNumber(series.day_count, locale)}</strong> / {formatNumber(daysInYear(series.start_date), locale)} {copy.days}
-                {" · "}{series.complete_year ? copy.completeYear : copy.incompleteData}
-              </p>
-              <div className="coverage-track" role="img" aria-label={`${copy.rainCoverage}: ${series.day_count} / ${daysInYear(series.start_date)}`}>
-                <span style={{ width: `${Math.min(1, series.day_count / daysInYear(series.start_date)) * 100}%` }} />
-              </div>
-              {!series.complete_year && (
-                <p className="source-panel__warning"><strong>{copy.incompleteData}.</strong> {copy.incompleteDataText.replace("{n}", formatNumber(series.missing_date_count, locale))}</p>
-              )}
-              <RainProvenance copy={copy} locale={locale} series={series} />
-            </>
-          ) : (
-            <p>{copy.noRainYet}</p>
-          )}
-          {rainError && <p className="field-error">{rainError}</p>}
-        </div>
-      </section>
+      {/* Step 2: rainfall and the automatic estimate */}
+      <AutoRain actions={actions} data={data} />
+      {siteRain && <TankEstimate building={building} copy={copy} locale={locale} onTry={chooseTank} />}
 
       {/* Step 3: tank slider */}
       {candidate && baseline && (

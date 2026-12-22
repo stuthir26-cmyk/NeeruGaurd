@@ -1,5 +1,6 @@
 /** Typed calls to the NeeruGuard FastAPI backend (docs/integration-contracts-m2.md and -m3.md). */
 import type { SimulationTotals } from "../lib/replay";
+import type { Polygon, RoofChoice } from "../lib/roof";
 import { requestBlob, requestJson } from "./client";
 
 export type BuildingType = "hostel" | "apartment" | "school";
@@ -31,7 +32,7 @@ export interface Building extends BuildingSummary {
 }
 
 export type BuildingPatch = Partial<
-  Pick<Building, "roof_m2" | "factor" | "factor_confirmed" | "existing_tank_l" | "demand_l_day" | "occupants">
+  Pick<Building, "factor" | "factor_confirmed" | "existing_tank_l" | "demand_l_day" | "occupants">
 > & { updated_by?: string };
 
 export interface RainDay {
@@ -52,6 +53,78 @@ export interface RainfallSeries {
   complete_year: boolean;
   missing_date_count: number;
   days: RainDay[];
+}
+
+export interface Footprint {
+  id: string;
+  dataset: string;
+  from_satellite: boolean;
+  confidence: number | null;
+  name: string | null;
+  num_floors: number | null;
+  area_m2: number;
+  distance_m: number;
+  polygons: Polygon[];
+  release: string;
+}
+
+export interface Place {
+  name: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface RoofPart {
+  dataset: string;
+  source_id: string | null;
+  release: string | null;
+  confidence: number | null;
+  area_m2: number;
+  polygons: Polygon[];
+}
+
+export interface RoofOutline {
+  area_m2: number;
+  parts: RoofPart[];
+  created_at: string;
+}
+
+export interface SiteRainfall {
+  average_year_mm: number;
+  years: { year: number; rainfall_mm: number }[];
+  current: { as_of: string; year_to_date_mm: number; usual_to_date_mm: number; last_30_days_mm: number } | null;
+  latest_year: RainfallSeries;
+}
+
+export interface SizeResult {
+  capacity_l: number;
+  used_l_year: number;
+  overflow_l_year: number;
+  covered_days_year: number;
+  turns_per_year: number;
+}
+
+export interface Sizing {
+  recommended_l: number;
+  extra_needed_l: number;
+  captured_l_year: number;
+  demand_l_year: number;
+  min_turns_per_year: number;
+  first_year: number;
+  last_year: number;
+  options: SizeResult[];
+}
+
+export interface BuildingCreate {
+  name: string;
+  building_type: BuildingType;
+  locality: string;
+  roof_m2: number;
+  existing_tank_l: number;
+  occupants: number;
+  demand_l_day: number;
+  latitude: number;
+  longitude: number;
 }
 
 export interface Recommendation {
@@ -222,9 +295,26 @@ export const api = {
   patchBuilding: (id: string, patch: BuildingPatch, token: string | null) =>
     requestJson<Building>(b(id), { method: "PATCH", body: patch, token }),
 
-  rainfallYears: () => requestJson<{ min_year: number; max_year: number }>("/api/rainfall/years"),
-  historicalRainfall: (year: number, lat: number, lon: number) =>
-    requestJson<RainfallSeries>(`/api/rainfall?year=${year}&lat=${lat}&lon=${lon}`),
+  createBuilding: (building: BuildingCreate) =>
+    requestJson<Building & { access_token: string }>("/api/buildings", { method: "POST", body: building }),
+  getRoof: (id: string) => requestJson<RoofOutline | null>(`${b(id)}/roof`),
+  saveRoof: (id: string, choice: RoofChoice, token: string | null, locality?: string) =>
+    requestJson<Building>(`${b(id)}/roof`, {
+      method: "PUT",
+      body: {
+        latitude: choice.latitude, longitude: choice.longitude,
+        footprint_ids: choice.footprintIds, drawn: choice.drawn, locality,
+      },
+      token,
+    }),
+
+  footprints: (lat: number, lon: number) =>
+    requestJson<{ detected_id: string | null; footprints: Footprint[] }>(`/api/site/footprints?lat=${lat}&lon=${lon}`),
+  searchPlaces: (query: string) => requestJson<Place[]>(`/api/site/places?q=${encodeURIComponent(query)}`),
+  siteRainfall: (lat: number, lon: number) => requestJson<SiteRainfall>(`/api/site/rainfall?lat=${lat}&lon=${lon}`),
+  sizing: (body: {
+    latitude: number; longitude: number; roof_m2: number; factor: number; demand_l_day: number; existing_tank_l: number;
+  }) => requestJson<Sizing>("/api/site/sizing", { method: "POST", body }),
   uploadRainfall: (file: Blob, filename = "rainfall.csv") => {
     const form = new FormData();
     form.append("file", file, filename);

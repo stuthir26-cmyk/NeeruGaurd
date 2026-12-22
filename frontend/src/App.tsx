@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BranchedMenu, { navIcons } from "./components/BranchedMenu/BranchedMenu";
 import JellyRadio from "./components/JellyRadio/JellyRadio";
 import BuildingPage from "./pages/Building";
@@ -8,7 +8,7 @@ import Overview from "./pages/Overview";
 import PlanPage from "./pages/Plan";
 import { api } from "./api/neeruguard";
 import type {
-  Building, BuildingSummary, MeterVolume, Plan, Quote, RainfallSeries, Task, WaterRecord,
+  Building, BuildingSummary, MeterVolume, Plan, Quote, RainfallSeries, SiteRainfall, Task, WaterRecord,
 } from "./api/neeruguard";
 import { errorText } from "./lib/errors";
 import { localReplay } from "./lib/replay";
@@ -16,7 +16,7 @@ import { getToken, setToken } from "./lib/tokens";
 import en from "./i18n/en";
 import kn from "./i18n/kn";
 import type { AppActions, AppData } from "./state";
-import type { Locale, PageId, RainSource } from "./types";
+import type { Locale, PageId } from "./types";
 
 const SELECTED_KEY = "neeruguard.building";
 const DEFAULT_BUILDING = "kengeri-hostel-a";
@@ -37,7 +37,7 @@ export default function App() {
   const [token, setTokenState] = useState<string | null>(null);
 
   const [series, setSeries] = useState<RainfallSeries | null>(null);
-  const [rainSource, setRainSource] = useState<RainSource>("csv");
+  const [siteRain, setSiteRain] = useState<SiteRainfall | null>(null);
   const [rainBusy, setRainBusy] = useState(false);
   const [rainError, setRainError] = useState("");
 
@@ -121,34 +121,40 @@ export default function App() {
     refreshRecords().catch(() => undefined);
   }, [refreshRecords]);
 
-  // 3. Rainfall: start with the bundled sample year so every page has numbers.
-  const runRain = useCallback(async (job: () => Promise<RainfallSeries>) => {
+  // 3. Rainfall for the building's own location. If it cannot be loaded, the bundled
+  // sample year keeps the pages working, and is labelled as a sample.
+  const latitude = building?.latitude;
+  const longitude = building?.longitude;
+  const rainRequest = useRef(0);
+  const reloadRain = useCallback(async () => {
+    if (latitude === undefined || longitude === undefined) return;
+    const mine = ++rainRequest.current;
     setRainBusy(true);
     setRainError("");
     try {
-      setSeries(await job());
+      const rain = await api.siteRainfall(latitude, longitude);
+      if (mine !== rainRequest.current) return;
+      setSiteRain(rain);
+      setSeries(rain.latest_year);
     } catch (error) {
+      if (mine !== rainRequest.current) return;
       setRainError(errorText(error, copy));
+      setSiteRain(null);
+      try {
+        const res = await fetch(SAMPLE_CSV_URL);
+        const sample = await api.uploadRainfall(await res.blob(), "sample_rainfall_2024.csv");
+        if (mine === rainRequest.current) setSeries({ ...sample, source: "synthetic_sample" });
+      } catch {
+        if (mine === rainRequest.current) setSeries(null);
+      }
     } finally {
-      setRainBusy(false);
+      if (mine === rainRequest.current) setRainBusy(false);
     }
-  }, [copy]);
-
-  const loadSample = useCallback(() => runRain(async () => {
-    const res = await fetch(SAMPLE_CSV_URL);
-    if (!res.ok) throw new Error(`Sample file missing (${res.status})`);
-    return api.uploadRainfall(await res.blob(), "sample_rainfall_2024.csv");
-  }), [runRain]);
-  const uploadCsv = useCallback((file: File) => runRain(() => api.uploadRainfall(file, file.name)), [runRain]);
-  const loadYear = useCallback((year: number) => runRain(() => {
-    if (!building) throw new Error("No building selected");
-    return api.historicalRainfall(year, building.latitude, building.longitude);
-  }), [runRain, building]);
-
-  useEffect(() => {
-    if (loadState === "ready" && !series && !rainBusy) loadSample().catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadState]);
+  }, [latitude, longitude]);
+  useEffect(() => {
+    reloadRain().catch(() => undefined);
+  }, [reloadRain]);
 
   const replay = useMemo(() => {
     if (!building || !series || series.days.length === 0) return null;
@@ -185,10 +191,12 @@ export default function App() {
       setToken(buildingId, value);
       setTokenState(getToken(buildingId));
     },
-    setRainSource,
-    loadSample,
-    uploadCsv,
-    loadYear,
+    addBuilding: (id, newToken) => {
+      setToken(id, newToken);
+      localStorage.setItem(SELECTED_KEY, id);
+      setSelectedId(id);
+    },
+    reloadRain,
     refreshQuotes,
     refreshPlans,
     refreshTasks,
@@ -225,7 +233,7 @@ export default function App() {
       );
     }
     const data: AppData = {
-      copy, locale, building, buildings, token, series, rainSource, rainBusy, rainError,
+      copy, locale, building, buildings, token, series, siteRain, rainBusy, rainError,
       replay, quotes, plans, tasks, records, meter, recordsError,
     };
     switch (page) {

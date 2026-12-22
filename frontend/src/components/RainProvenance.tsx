@@ -4,6 +4,7 @@ import { formatDate, formatDateTime, formatNumber } from "../lib/format";
 
 /** One-line provenance for the loaded rainfall: source, model, place, dates, fetched time. */
 export function sourceLabel(series: RainfallSeries, copy: Copy): string {
+  if (series.source === "synthetic_sample") return copy.sourceSample;
   if (series.source === "uploaded_csv") return copy.sourceCsv;
   if (series.source.includes("open") || series.model.toLowerCase().includes("era5")) return copy.sourceHistorical;
   return series.source;

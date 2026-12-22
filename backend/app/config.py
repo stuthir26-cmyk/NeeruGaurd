@@ -20,6 +20,8 @@ class Settings:
     database_url: str
     private_photos_dir: str
     max_photo_bytes: int
+    site_cache_dir: str
+    nominatim_base_url: str
 
 
 def get_settings() -> Settings:
@@ -40,4 +42,6 @@ def get_settings() -> Settings:
         database_url=os.getenv("DATABASE_URL", "sqlite:///neeruguard.sqlite3"),
         private_photos_dir=os.getenv("PRIVATE_PHOTOS_DIR", default_photos_dir),
         max_photo_bytes=int(os.getenv("MAX_PHOTO_BYTES", str(5 * 1024 * 1024))),
+        site_cache_dir=os.getenv("SITE_CACHE_DIR", str(Path(__file__).resolve().parents[1] / ".site_cache")),
+        nominatim_base_url=os.getenv("NOMINATIM_BASE_URL", "https://nominatim.openstreetmap.org"),
     )
