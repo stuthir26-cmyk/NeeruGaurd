@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -205,3 +206,15 @@ def test_phone_formats(value: str) -> None:
 def test_bad_phone_numbers(value: str) -> None:
     with pytest.raises(ValueError):
         normalize_indian_mobile(value)
+
+
+def test_daily_limit_holds_when_faults_arrive_together(
+    client: TestClient, sent: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAST2SMS_API_KEY", "key")
+    monkeypatch.setenv("MAX_ALERTS_PER_DAY", "1")
+    contact = add_contact(client)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(lambda _: report(client, contact["id"]).status_code, range(8)))
+    assert results == [201] * 8
+    assert len(sent) <= 1

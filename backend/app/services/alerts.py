@@ -119,6 +119,15 @@ def _send_twilio(settings: Settings, channel: str, phone: str, message: str) -> 
     return body["sid"]
 
 
+def _alerts_in_last_day(db: Session, building_id: str) -> int:
+    stmt = select(func.count()).select_from(Alert).where(
+        Alert.building_id == building_id,
+        Alert.status.in_(("sending", "accepted")),
+        Alert.created_at >= datetime.now(timezone.utc) - timedelta(days=1),
+    )
+    return db.scalar(stmt) or 0
+
+
 def send_task_alerts(db: Session, building: Building, task: Task, contact: Contact) -> list[Alert]:
     """Alert the contact on their channel(s) and keep the outcome. Never raises for provider trouble."""
     settings = get_settings()
@@ -137,22 +146,15 @@ def send_task_alerts(db: Session, building: Building, task: Task, contact: Conta
             provider=provider,
             message=message,
         )
-        # Anyone holding the access code can report faults, so cap what they can spend in a day.
-        recent = db.scalar(
-            select(func.count())
-            .select_from(Alert)
-            .where(
-                Alert.building_id == building.id,
-                Alert.status.in_(("sending", "accepted")),
-                Alert.created_at >= datetime.now(timezone.utc) - timedelta(days=1),
-            )
-        )
         if provider is None:
             alert.status = "not_configured"
-        elif (recent or 0) >= settings.max_alerts_per_day:
-            alert.status = "limit_reached"
         db.add(alert)
         db.commit()
+        # Anyone holding the access code can report faults, so cap what they can spend in a day.
+        # This alert is already saved and counted, so requests arriving together cannot pass the cap.
+        if alert.status == "sending" and _alerts_in_last_day(db, building.id) > settings.max_alerts_per_day:
+            alert.status = "limit_reached"
+            db.commit()
         if alert.status == "sending":
             try:
                 if provider == "fast2sms":
